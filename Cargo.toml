@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["poc/*"]
+exclude = ["lodolite-livive-net"]
+
+[profile.release]
+debug = false

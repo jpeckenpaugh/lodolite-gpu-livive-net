@@ -1,0 +1,570 @@
+{
+  "status": "pass",
+  "mode": "quick",
+  "started_utc": "2026-12-04T16:36:31.307032+00:00",
+  "working_directory": "/Users/jarad/git/tmp-ll",
+  "model": "/Users/jarad/git/tiny-rs-livive-net/dos/TINY.BIN",
+  "tiny_core": "/Users/jarad/git/xbox-hv/tiny-rs/tiny-core",
+  "python": "3.9.6",
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "checks": {
+    "baseline": {
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 tools/verify-baseline.py --model /Users/jarad/git/tiny-rs-livive-net/dos/TINY.BIN --tiny-core /Users/jarad/git/xbox-hv/tiny-rs/tiny-core",
+      "exit_code": 0,
+      "status": "pass",
+      "digest_checks": [
+        "PASS TINY.BIN 4b603237070ad9084433537bf8d6c7470d0fc583e6a4f1f03c00cd17264e7095",
+        "PASS wq[0] 32326e68feef88cfcdf6fca5500a3438d9011b246b03f0590e00a3a8707c373c",
+        "PASS zero a1a4f5721c1c4610af7f71078f3a68c330536d679803b0e0507ee8dc10c5dfca",
+        "PASS unit 4838694a6f79c33b3ddb4cbd932fc8d6dc659df236dae4f09947558857fb2cba",
+        "PASS alternating 912aa3c5f8b8ccfd79a8d08d42b05a203c6565a2adc40cf130d2df75c86944dd",
+        "PASS math.rs 82369b8b4b88826e7083369a8a078aaa334fc3def8161efecb3abda3c2e07544",
+        "PASS format.rs 5cc17db81a2eb4920a48ba71068081e05d33f02c7950a436bba867d3abeedd7b",
+        "PASS initial 6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+        "PASS first_move 3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+        "PASS second_move 0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+      ],
+      "rust_tests": 121
+    },
+    "native": {
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 tools/verify-native-quick.py --model /Users/jarad/git/tiny-rs-livive-net/dos/TINY.BIN --output /var/folders/_x/sxrc5jfs0jj6m_vw61z5q2jc0000gn/T/lodolite-quick-hg2y_1ql/native.json",
+      "exit_code": 0,
+      "status": "pass",
+      "evidence": {
+        "status": "pass",
+        "model_sha256": "4b603237070ad9084433537bf8d6c7470d0fc583e6a4f1f03c00cd17264e7095",
+        "commands": [
+          [
+            "cargo",
+            "run",
+            "--release",
+            "--locked",
+            "--offline",
+            "--quiet",
+            "-p",
+            "lodolite-quant",
+            "--example",
+            "observe_tensor",
+            "--",
+            "/Users/jarad/git/tiny-rs-livive-net/dos/TINY.BIN",
+            "/var/folders/_x/sxrc5jfs0jj6m_vw61z5q2jc0000gn/T/lodolite-native-0v2itzlj/inputs.f32le"
+          ],
+          [
+            "cargo",
+            "run",
+            "--release",
+            "--locked",
+            "--offline",
+            "--quiet",
+            "-p",
+            "lodolite-raster",
+            "--example",
+            "observe_raster",
+            "--",
+            "/var/folders/_x/sxrc5jfs0jj6m_vw61z5q2jc0000gn/T/lodolite-native-0v2itzlj"
+          ]
+        ],
+        "tensor": {
+          "cases": {
+            "batch-1": {
+              "expected": {
+                "cycles": 1800,
+                "compute_cycles": 1224,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1800
+              },
+              "observed": {
+                "cycles": 1800,
+                "compute_cycles": 1224,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1800
+              },
+              "i32_values_compared": 288,
+              "expected_i32_sha256": "57c67301adf2935a45a7518698cdcc0ad3666c5e6aa7d571a3a09681f4dbcd99",
+              "observed_i32_sha256": "57c67301adf2935a45a7518698cdcc0ad3666c5e6aa7d571a3a09681f4dbcd99"
+            },
+            "batch-2": {
+              "expected": {
+                "cycles": 3600,
+                "compute_cycles": 2448,
+                "imports": 1,
+                "tile_loads": 72,
+                "weight_bytes": 18432,
+                "steps": 1800
+              },
+              "observed": {
+                "cycles": 3600,
+                "compute_cycles": 2448,
+                "imports": 1,
+                "tile_loads": 72,
+                "weight_bytes": 18432,
+                "steps": 1800
+              },
+              "i32_values_compared": 288,
+              "expected_i32_sha256": "57c67301adf2935a45a7518698cdcc0ad3666c5e6aa7d571a3a09681f4dbcd99",
+              "observed_i32_sha256": "57c67301adf2935a45a7518698cdcc0ad3666c5e6aa7d571a3a09681f4dbcd99"
+            },
+            "single-0": {
+              "expected": {
+                "cycles": 1728,
+                "compute_cycles": 1152,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1728
+              },
+              "observed": {
+                "cycles": 1728,
+                "compute_cycles": 1152,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1728
+              },
+              "i32_values_compared": 96,
+              "expected_i32_sha256": "a1a4f5721c1c4610af7f71078f3a68c330536d679803b0e0507ee8dc10c5dfca",
+              "observed_i32_sha256": "a1a4f5721c1c4610af7f71078f3a68c330536d679803b0e0507ee8dc10c5dfca"
+            },
+            "single-1": {
+              "expected": {
+                "cycles": 1728,
+                "compute_cycles": 1152,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1728
+              },
+              "observed": {
+                "cycles": 1728,
+                "compute_cycles": 1152,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1728
+              },
+              "i32_values_compared": 96,
+              "expected_i32_sha256": "4838694a6f79c33b3ddb4cbd932fc8d6dc659df236dae4f09947558857fb2cba",
+              "observed_i32_sha256": "4838694a6f79c33b3ddb4cbd932fc8d6dc659df236dae4f09947558857fb2cba"
+            },
+            "single-2": {
+              "expected": {
+                "cycles": 1728,
+                "compute_cycles": 1152,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1728
+              },
+              "observed": {
+                "cycles": 1728,
+                "compute_cycles": 1152,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1728
+              },
+              "i32_values_compared": 96,
+              "expected_i32_sha256": "912aa3c5f8b8ccfd79a8d08d42b05a203c6565a2adc40cf130d2df75c86944dd",
+              "observed_i32_sha256": "912aa3c5f8b8ccfd79a8d08d42b05a203c6565a2adc40cf130d2df75c86944dd"
+            },
+            "restored-7": {
+              "expected": {
+                "cycles": 1800,
+                "compute_cycles": 1224,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1793
+              },
+              "observed": {
+                "cycles": 1800,
+                "compute_cycles": 1224,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1793
+              },
+              "i32_values_compared": 288,
+              "expected_i32_sha256": "57c67301adf2935a45a7518698cdcc0ad3666c5e6aa7d571a3a09681f4dbcd99",
+              "observed_i32_sha256": "57c67301adf2935a45a7518698cdcc0ad3666c5e6aa7d571a3a09681f4dbcd99"
+            },
+            "restored-389": {
+              "expected": {
+                "cycles": 1800,
+                "compute_cycles": 1224,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1411
+              },
+              "observed": {
+                "cycles": 1800,
+                "compute_cycles": 1224,
+                "imports": 1,
+                "tile_loads": 36,
+                "weight_bytes": 9216,
+                "steps": 1411
+              },
+              "i32_values_compared": 288,
+              "expected_i32_sha256": "57c67301adf2935a45a7518698cdcc0ad3666c5e6aa7d571a3a09681f4dbcd99",
+              "observed_i32_sha256": "57c67301adf2935a45a7518698cdcc0ad3666c5e6aa7d571a3a09681f4dbcd99"
+            }
+          },
+          "checkpoint_ticks": [
+            7,
+            389
+          ]
+        },
+        "raster": {
+          "restored_before_present_tick": 20,
+          "observations": [
+            {
+              "stream": "60hz",
+              "tick": 0,
+              "expected_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+              "observed_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+              "dirty_tiles_compared": 3600,
+              "pixels_written": 938064
+            },
+            {
+              "stream": "60hz",
+              "tick": 10,
+              "expected_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+              "observed_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+              "dirty_tiles_compared": 0,
+              "pixels_written": 938064
+            },
+            {
+              "stream": "60hz",
+              "tick": 20,
+              "expected_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+              "observed_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+              "dirty_tiles_compared": 2,
+              "pixels_written": 938400
+            },
+            {
+              "stream": "restored",
+              "tick": 20,
+              "expected_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+              "observed_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+              "dirty_tiles_compared": 2,
+              "pixels_written": 938400
+            },
+            {
+              "stream": "60hz",
+              "tick": 30,
+              "expected_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+              "observed_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+              "dirty_tiles_compared": 0,
+              "pixels_written": 938400
+            },
+            {
+              "stream": "restored",
+              "tick": 30,
+              "expected_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+              "observed_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+              "dirty_tiles_compared": 0,
+              "pixels_written": 938400
+            },
+            {
+              "stream": "60hz",
+              "tick": 40,
+              "expected_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "observed_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "dirty_tiles_compared": 2,
+              "pixels_written": 938736
+            },
+            {
+              "stream": "restored",
+              "tick": 40,
+              "expected_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "observed_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "dirty_tiles_compared": 2,
+              "pixels_written": 938736
+            },
+            {
+              "stream": "60hz",
+              "tick": 60,
+              "expected_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "observed_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "dirty_tiles_compared": 0,
+              "pixels_written": 938736
+            },
+            {
+              "stream": "restored",
+              "tick": 60,
+              "expected_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "observed_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "dirty_tiles_compared": 0,
+              "pixels_written": 938736
+            },
+            {
+              "stream": "60hz",
+              "tick": 600,
+              "expected_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "observed_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "dirty_tiles_compared": 0,
+              "pixels_written": 938736
+            },
+            {
+              "stream": "restored",
+              "tick": 600,
+              "expected_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "observed_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "dirty_tiles_compared": 0,
+              "pixels_written": 938736
+            },
+            {
+              "stream": "10hz",
+              "tick": 0,
+              "expected_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+              "observed_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+              "dirty_tiles_compared": 3600,
+              "pixels_written": 938064
+            },
+            {
+              "stream": "10hz",
+              "tick": 60,
+              "expected_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "observed_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "dirty_tiles_compared": 3,
+              "pixels_written": 938736
+            },
+            {
+              "stream": "10hz",
+              "tick": 600,
+              "expected_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "observed_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "dirty_tiles_compared": 0,
+              "pixels_written": 938736
+            },
+            {
+              "stream": "1hz",
+              "tick": 0,
+              "expected_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+              "observed_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+              "dirty_tiles_compared": 3600,
+              "pixels_written": 938064
+            },
+            {
+              "stream": "1hz",
+              "tick": 600,
+              "expected_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "observed_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+              "dirty_tiles_compared": 3,
+              "pixels_written": 938736
+            }
+          ]
+        }
+      }
+    },
+    "browser": {
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 tools/browser/verify.py --model /Users/jarad/git/tiny-rs-livive-net/dos/TINY.BIN --output /var/folders/_x/sxrc5jfs0jj6m_vw61z5q2jc0000gn/T/lodolite-quick-hg2y_1ql/browser.json",
+      "exit_code": 0,
+      "status": "pass",
+      "evidence": {
+        "browser_user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "model_sha256": "4b603237070ad9084433537bf8d6c7470d0fc583e6a4f1f03c00cd17264e7095",
+        "wasm_sha256": "25b118c422bc25d172b29fda3e094ff3e481fd096d9519150c92f3ba16d6981a",
+        "wasm_bytes": 45116,
+        "instantiate_ms": 0.3999999761581421,
+        "mode": "quick",
+        "warmup": 0,
+        "repeats": 0,
+        "parity": {
+          "two_submissions": {
+            "imports": 1,
+            "import_bytes": 9600,
+            "tile_loads": 72,
+            "weight_bytes": 18432,
+            "compute_cycles": 2448,
+            "cycles": 3600,
+            "useful_macs": 55296
+          },
+          "restored_completion_tick": 5400,
+          "first_sha256": "87138e625e4673b278b1dfe865f10cc0e4bb33f3bde55b2e3b0c1af3403f4bd7",
+          "second_sha256": "87138e625e4673b278b1dfe865f10cc0e4bb33f3bde55b2e3b0c1af3403f4bd7"
+        },
+        "frames": [
+          {
+            "hz": 1,
+            "tick": 0,
+            "dirty_tiles": [],
+            "dirty_count": 3600,
+            "frame_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85"
+          },
+          {
+            "hz": 1,
+            "tick": 600,
+            "dirty_tiles": [
+              [
+                4,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                2,
+                5
+              ]
+            ],
+            "dirty_count": 3,
+            "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          {
+            "hz": 10,
+            "tick": 0,
+            "dirty_tiles": [],
+            "dirty_count": 3600,
+            "frame_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85"
+          },
+          {
+            "hz": 10,
+            "tick": 60,
+            "dirty_tiles": [
+              [
+                4,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                2,
+                5
+              ]
+            ],
+            "dirty_count": 3,
+            "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          {
+            "hz": 10,
+            "tick": 600,
+            "dirty_tiles": [],
+            "dirty_count": 0,
+            "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          {
+            "hz": 60,
+            "tick": 0,
+            "dirty_tiles": [],
+            "dirty_count": 3600,
+            "frame_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85"
+          },
+          {
+            "hz": 60,
+            "tick": 20,
+            "dirty_tiles": [
+              [
+                3,
+                4
+              ],
+              [
+                2,
+                5
+              ]
+            ],
+            "dirty_count": 2,
+            "frame_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "restored_frame_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "restored_tiles": [
+              [
+                3,
+                4
+              ],
+              [
+                2,
+                5
+              ]
+            ]
+          },
+          {
+            "hz": 60,
+            "tick": 40,
+            "dirty_tiles": [
+              [
+                4,
+                3
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            "dirty_count": 2,
+            "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          {
+            "hz": 60,
+            "tick": 60,
+            "dirty_tiles": [],
+            "dirty_count": 0,
+            "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          {
+            "hz": 60,
+            "tick": 600,
+            "dirty_tiles": [],
+            "dirty_count": 0,
+            "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          }
+        ],
+        "tensor": [],
+        "raster": [],
+        "samples_checked": 74,
+        "browser": "Google Chrome 158.0.8127.108",
+        "machine": "macOS-27.0.1-arm64-arm-64bit",
+        "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+        "cpu_model": "Apple M4",
+        "build": {
+          "profile": "release",
+          "target": "wasm32-unknown-unknown",
+          "command": [
+            "cargo",
+            "build",
+            "--release",
+            "--locked",
+            "--offline",
+            "--target",
+            "wasm32-unknown-unknown",
+            "--target-dir",
+            "/Users/jarad/git/tmp-ll/target",
+            "-p",
+            "lodolite-browser"
+          ]
+        },
+        "workloads": {
+          "tensor": {
+            "artifact": "Tiny 2.1 TNY2",
+            "layer": "wq[0]",
+            "layer_sha256": "32326e68feef88cfcdf6fca5500a3438d9011b246b03f0590e00a3a8707c373c",
+            "shape": [
+              96,
+              96
+            ]
+          },
+          "raster": {
+            "trace": "Checkers replay",
+            "surface_rgba8": [
+              1280,
+              720
+            ],
+            "trace_sha256": "a133e449b11960328ccb56b3ffe07e07b6e4280265c79086253352e1dfb755c2"
+          }
+        }
+      }
+    }
+  },
+  "prototype_source_sha256": "4b05df16ddb966913ba934054980a45bf74256a0271245de1273ee2e1f17c056",
+  "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "lodolite_revision": "f6a0ae829509d4ed1c1631e25a13122eb73e7ad4",
+  "finished_utc": "2026-12-04T16:36:34.432898+00:00"
+}
