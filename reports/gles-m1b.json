@@ -1,0 +1,630 @@
+{
+  "schema": "lodolite-gles-m1b",
+  "stage": "M1b",
+  "command": "cargo run --release -p lodolite-gles --example ui_composite -- --report reports/gles-m1b.json",
+  "argv": [
+    "target/release/examples/ui_composite",
+    "--report",
+    "reports/gles-m1b.json"
+  ],
+  "verification_command": "cargo run --release -p lodolite-gles --example ui_composite",
+  "toolchain": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)"
+  },
+  "host": {
+    "platform": "macos-aarch64-unix",
+    "os": "macos",
+    "arch": "aarch64",
+    "family": "unix",
+    "uname": "Darwin Jarads-MacBook-Air.local 27.0.0 Darwin Kernel Version 27.0.0: Tue Aug 11 21:02:57 PDT 2026; root:xnu-13432.1.9~1/RELEASE_ARM64_T8132 arm64"
+  },
+  "fixture": {
+    "path": "poc/gles/tests/common/ui_scene.rs",
+    "sha256": "73f9617564b13f34c66654e217f020f12c05815c2bc99d7d0e209fe0571cdfca"
+  },
+  "configuration": {
+    "width": 1280,
+    "height": 720,
+    "frames": 60,
+    "warmup_runs": 1,
+    "timed_runs": 5,
+    "card": "480x300 at (400,210)",
+    "portal": "400x220 at (440,250), chamfer 32",
+    "array_layers": 4,
+    "array_tile": "16x16 Rgba8Srgb",
+    "framebuffer_format": "Rgba8Srgb offscreen -> Rgba8 default",
+    "composite_filter": "linear, 1:1 card-region blit",
+    "blend": "SrcAlpha/OneMinusSrcAlpha",
+    "tolerance": "0 for cached-vs-direct parity; +/-1 for f64 sRGB/blend oracles"
+  },
+  "strategies": {
+    "cached_static": {
+      "median_render_ns": 2007690793,
+      "min_render_ns": 2007092377,
+      "max_render_ns": 2011844585,
+      "counters": {
+        "draws": 120,
+        "instances": 0,
+        "vertices": 720,
+        "fragments": 8687040,
+        "primitive_tests": 240,
+        "texture_samples": 34560000,
+        "bytes_written": 255932160,
+        "simulated_cycles": 72671340
+      },
+      "draws_per_frame": 2,
+      "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+      "runs": [
+        {
+          "strategy": "cached_static",
+          "run": 0,
+          "phase": "warmup",
+          "render_ns": 2012922250,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 120,
+            "instances": 0,
+            "vertices": 720,
+            "fragments": 8687040,
+            "primitive_tests": 240,
+            "texture_samples": 34560000,
+            "bytes_written": 255932160,
+            "simulated_cycles": 72671340
+          }
+        },
+        {
+          "strategy": "cached_static",
+          "run": 1,
+          "phase": "timed",
+          "render_ns": 2007092377,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 120,
+            "instances": 0,
+            "vertices": 720,
+            "fragments": 8687040,
+            "primitive_tests": 240,
+            "texture_samples": 34560000,
+            "bytes_written": 255932160,
+            "simulated_cycles": 72671340
+          }
+        },
+        {
+          "strategy": "cached_static",
+          "run": 2,
+          "phase": "timed",
+          "render_ns": 2011844585,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 120,
+            "instances": 0,
+            "vertices": 720,
+            "fragments": 8687040,
+            "primitive_tests": 240,
+            "texture_samples": 34560000,
+            "bytes_written": 255932160,
+            "simulated_cycles": 72671340
+          }
+        },
+        {
+          "strategy": "cached_static",
+          "run": 3,
+          "phase": "timed",
+          "render_ns": 2007690793,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 120,
+            "instances": 0,
+            "vertices": 720,
+            "fragments": 8687040,
+            "primitive_tests": 240,
+            "texture_samples": 34560000,
+            "bytes_written": 255932160,
+            "simulated_cycles": 72671340
+          }
+        },
+        {
+          "strategy": "cached_static",
+          "run": 4,
+          "phase": "timed",
+          "render_ns": 2007178076,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 120,
+            "instances": 0,
+            "vertices": 720,
+            "fragments": 8687040,
+            "primitive_tests": 240,
+            "texture_samples": 34560000,
+            "bytes_written": 255932160,
+            "simulated_cycles": 72671340
+          }
+        },
+        {
+          "strategy": "cached_static",
+          "run": 5,
+          "phase": "timed",
+          "render_ns": 2011773750,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 120,
+            "instances": 0,
+            "vertices": 720,
+            "fragments": 8687040,
+            "primitive_tests": 240,
+            "texture_samples": 34560000,
+            "bytes_written": 255932160,
+            "simulated_cycles": 72671340
+          }
+        }
+      ]
+    },
+    "direct_static": {
+      "median_render_ns": 3966169459,
+      "min_render_ns": 3952870459,
+      "max_render_ns": 3967846338,
+      "counters": {
+        "draws": 900,
+        "instances": 0,
+        "vertices": 4680,
+        "fragments": 29833920,
+        "primitive_tests": 1560,
+        "texture_samples": 34944000,
+        "bytes_written": 828587520,
+        "simulated_cycles": 239388720
+      },
+      "draws_per_frame": 15,
+      "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+      "runs": [
+        {
+          "strategy": "direct_static",
+          "run": 0,
+          "phase": "warmup",
+          "render_ns": 3959663459,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 900,
+            "instances": 0,
+            "vertices": 4680,
+            "fragments": 29833920,
+            "primitive_tests": 1560,
+            "texture_samples": 34944000,
+            "bytes_written": 828587520,
+            "simulated_cycles": 239388720
+          }
+        },
+        {
+          "strategy": "direct_static",
+          "run": 1,
+          "phase": "timed",
+          "render_ns": 3967818668,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 900,
+            "instances": 0,
+            "vertices": 4680,
+            "fragments": 29833920,
+            "primitive_tests": 1560,
+            "texture_samples": 34944000,
+            "bytes_written": 828587520,
+            "simulated_cycles": 239388720
+          }
+        },
+        {
+          "strategy": "direct_static",
+          "run": 2,
+          "phase": "timed",
+          "render_ns": 3967846338,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 900,
+            "instances": 0,
+            "vertices": 4680,
+            "fragments": 29833920,
+            "primitive_tests": 1560,
+            "texture_samples": 34944000,
+            "bytes_written": 828587520,
+            "simulated_cycles": 239388720
+          }
+        },
+        {
+          "strategy": "direct_static",
+          "run": 3,
+          "phase": "timed",
+          "render_ns": 3962421255,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 900,
+            "instances": 0,
+            "vertices": 4680,
+            "fragments": 29833920,
+            "primitive_tests": 1560,
+            "texture_samples": 34944000,
+            "bytes_written": 828587520,
+            "simulated_cycles": 239388720
+          }
+        },
+        {
+          "strategy": "direct_static",
+          "run": 4,
+          "phase": "timed",
+          "render_ns": 3966169459,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 900,
+            "instances": 0,
+            "vertices": 4680,
+            "fragments": 29833920,
+            "primitive_tests": 1560,
+            "texture_samples": 34944000,
+            "bytes_written": 828587520,
+            "simulated_cycles": 239388720
+          }
+        },
+        {
+          "strategy": "direct_static",
+          "run": 5,
+          "phase": "timed",
+          "render_ns": 3952870459,
+          "frames": 60,
+          "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+          "counters": {
+            "draws": 900,
+            "instances": 0,
+            "vertices": 4680,
+            "fragments": 29833920,
+            "primitive_tests": 1560,
+            "texture_samples": 34944000,
+            "bytes_written": 828587520,
+            "simulated_cycles": 239388720
+          }
+        }
+      ]
+    }
+  },
+  "comparison": {
+    "frames": 60,
+    "cached_draws": 120,
+    "direct_draws": 900,
+    "draws_saved": 780,
+    "cached_cycles": 72671340,
+    "direct_cycles": 239388720,
+    "cycles_saved": 166717380,
+    "cached_texture_samples": 34560000,
+    "direct_texture_samples": 34944000,
+    "cached_bytes_written": 255932160,
+    "direct_bytes_written": 828587520,
+    "final_frame_parity_exact": true,
+    "final_frame_sha256": "532d93f9ad900d5440770ff7e870be3a89a6f1854986fd211ee7a6b3b72f47e9",
+    "cache_win": true
+  },
+  "pixel_checks": [
+    {
+      "name": "srgb_encode_known_pixel",
+      "x": 0,
+      "y": 0,
+      "observed": [
+        188,
+        188,
+        188,
+        255
+      ],
+      "expected": [
+        188,
+        188,
+        188,
+        255
+      ],
+      "tolerance": 0,
+      "max_channel_error": 0,
+      "pass": true
+    },
+    {
+      "name": "fbo_round_trip_decode",
+      "x": 0,
+      "y": 0,
+      "observed": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "expected": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "tolerance": 1,
+      "max_channel_error": 0,
+      "pass": true
+    },
+    {
+      "name": "fbo_round_trip_content",
+      "x": 500,
+      "y": 310,
+      "observed": [
+        38,
+        90,
+        141,
+        255
+      ],
+      "expected": [
+        38,
+        89,
+        140,
+        255
+      ],
+      "tolerance": 1,
+      "max_channel_error": 1,
+      "pass": true
+    },
+    {
+      "name": "array_layer_0",
+      "x": 565,
+      "y": 300,
+      "observed": [
+        220,
+        60,
+        60,
+        255
+      ],
+      "expected": [
+        220,
+        60,
+        60,
+        255
+      ],
+      "tolerance": 1,
+      "max_channel_error": 0,
+      "pass": true
+    },
+    {
+      "name": "array_layer_1",
+      "x": 615,
+      "y": 300,
+      "observed": [
+        60,
+        220,
+        60,
+        255
+      ],
+      "expected": [
+        60,
+        220,
+        60,
+        255
+      ],
+      "tolerance": 1,
+      "max_channel_error": 0,
+      "pass": true
+    },
+    {
+      "name": "array_layer_2",
+      "x": 665,
+      "y": 300,
+      "observed": [
+        60,
+        60,
+        220,
+        255
+      ],
+      "expected": [
+        60,
+        60,
+        220,
+        255
+      ],
+      "tolerance": 1,
+      "max_channel_error": 0,
+      "pass": true
+    },
+    {
+      "name": "array_layer_3",
+      "x": 715,
+      "y": 300,
+      "observed": [
+        230,
+        230,
+        90,
+        255
+      ],
+      "expected": [
+        230,
+        230,
+        90,
+        255
+      ],
+      "tolerance": 1,
+      "max_channel_error": 0,
+      "pass": true
+    },
+    {
+      "name": "stencil_clip_outside",
+      "x": 442,
+      "y": 252,
+      "observed": [
+        89,
+        97,
+        111,
+        255
+      ],
+      "expected": [
+        89,
+        97,
+        111,
+        255
+      ],
+      "tolerance": 1,
+      "max_channel_error": 0,
+      "pass": true
+    },
+    {
+      "name": "stencil_clip_inside",
+      "x": 500,
+      "y": 310,
+      "observed": [
+        108,
+        160,
+        196,
+        255
+      ],
+      "expected": [
+        108,
+        160,
+        196,
+        255
+      ],
+      "tolerance": 1,
+      "max_channel_error": 0,
+      "pass": true
+    },
+    {
+      "name": "blend_overlap",
+      "x": 630,
+      "y": 430,
+      "observed": [
+        169,
+        181,
+        210,
+        161
+      ],
+      "expected": [
+        169,
+        181,
+        210,
+        161
+      ],
+      "tolerance": 1,
+      "max_channel_error": 0,
+      "pass": true
+    }
+  ],
+  "admission": {
+    "fbo": {
+      "decision": "adopted",
+      "workload": "ui_composite",
+      "evidence": {
+        "render_target": "offscreen Rgba8Srgb 1280x720",
+        "static_layer_draws": 13,
+        "static_layer_texture_samples": 6400,
+        "cached_draws_per_frame": 2,
+        "direct_draws_per_frame": 15,
+        "static_redraw_draws_per_frame": 13,
+        "draws_saved_over_60_frames": 780,
+        "cycles_saved_over_60_frames": 166717380,
+        "final_frame_parity_exact": true
+      },
+      "rationale": "The portal card is rendered once into an offscreen sRGB texture and composited each frame; the measured loop saves the static-layer redraw draws and cycles while producing identical pixels."
+    },
+    "texture_arrays": {
+      "decision": "adopted",
+      "workload": "ui_composite",
+      "evidence": {
+        "layers": 4,
+        "layer_size": "16x16",
+        "format": "Rgba8Srgb",
+        "layer_probe_pass": true,
+        "static_layer_texture_samples": 6400,
+        "layer_probe_max_error": 0
+      },
+      "rationale": "The strip draws four tiles, one per array layer, with a distinct layer byte probe for each; the static layer reports texture samples. This workload would need four separate textures without arrays."
+    },
+    "srgb": {
+      "decision": "adopted",
+      "workload": "ui_composite",
+      "evidence": {
+        "attachment_format": "Rgba8Srgb",
+        "known_linear_value": "0.5",
+        "encoded_byte": 188,
+        "expected_encoded_byte": 188,
+        "decoded_linear_byte": 128,
+        "expected_decoded_byte": 128,
+        "probe_pass": true,
+        "decode_pass": true
+      },
+      "rationale": "The static layer is stored in an sRGB attachment and decoded back through the linear default framebuffer; the measured 188/128 pair is the exact known transfer-function result."
+    },
+    "blend": {
+      "decision": "adopted",
+      "workload": "ui_composite",
+      "evidence": {
+        "equation": "SrcAlpha / OneMinusSrcAlpha",
+        "elements": "two overlapping translucent quads",
+        "probe": "overlap centre",
+        "observed": [
+          169,
+           181,
+           210,
+           161
+        ],
+        "expected": [
+          169,
+           181,
+           210,
+           161
+        ],
+        "max_channel_error": 0,
+        "tolerance": 1,
+        "probe_pass": true
+      },
+      "rationale": "The overlap probe matches an independent f64 compositing oracle within one byte, including the intermediate sRGB quantisation."
+    },
+    "stencil": {
+      "decision": "adopted",
+      "workload": "ui_composite",
+      "evidence": {
+        "mask": "rectangle minus four chamfer triangles",
+        "inside": [
+          108,
+           160,
+           196,
+           255
+        ],
+        "outside": [
+          89,
+           97,
+           111,
+           255
+        ],
+        "inside_expected": [
+          108,
+           160,
+           196,
+           255
+        ],
+        "outside_expected": [
+          89,
+           97,
+           111,
+           255
+        ],
+        "inside_pass": true,
+        "outside_pass": true
+      },
+      "rationale": "Portal content is clipped to the stencil mask: an inside probe shows the content colour and an outside chamfer probe shows the underlying card panel."
+    }
+  },
+  "notes": [
+    "render_ns times only the per-frame render call; readback, SHA-256, scene construction and strategy A's one-off cached build are excluded.",
+    "Both strategies execute the same dynamic-element and composite commands; strategy B additionally rebuilds the identical static layer each frame.",
+    "Final frames are compared byte for byte. No tolerance is needed for cached-vs-direct parity because both strategies submit the same static and dynamic commands.",
+    "The +/-1 tolerance applies only to independent f64 sRGB/blend oracles, where the crate's no_std f32 transfer function may differ by one byte.",
+    "The texture-array layers are sRGB, so layer bytes survive the sRGB attachment encode/decode round trip and can be probed directly.",
+    "Instances reports 0: every draw in this workload is a non-instanced draw_arrays call.",
+    "Host medians vary with machine load; rely on the deterministic counters for the cache win and re-run on the same host for timings.",
+    "The full 60-frame parity test takes roughly 55 seconds in the default debug test profile at 1280x720, dominated by the per-fragment sRGB transfer; routine verification should use `cargo run --release -p lodolite-gles --example ui_composite`, which is the recorded evidence path."
+  ]
+}

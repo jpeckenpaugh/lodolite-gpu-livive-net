@@ -15,6 +15,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lodolite-gles"
+version = "0.1.0"
+dependencies = [
+ "lodolite-raster",
+]
+
+[[package]]
 name = "lodolite-quant"
 version = "0.1.0"
 dependencies = [

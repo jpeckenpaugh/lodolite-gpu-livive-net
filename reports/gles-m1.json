@@ -1,0 +1,529 @@
+{
+  "schema": "lodolite-gles-m1",
+  "stage": "M1",
+  "command": "cargo run --release -p lodolite-gles --example checkers_bench -- --report reports/gles-m1.json",
+  "argv": [
+    "target/release/examples/checkers_bench",
+    "--report",
+    "reports/gles-m1.json"
+  ],
+  "verification_command": "cargo run --release -p lodolite-gles --example checkers_bench",
+  "toolchain": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)"
+  },
+  "host": {
+    "platform": "macos-aarch64-unix",
+    "os": "macos",
+    "arch": "aarch64",
+    "family": "unix",
+    "uname": "Darwin Jarads-MacBook-Air.local 27.0.0 Darwin Kernel Version 27.0.0: Tue Aug 11 21:02:57 PDT 2026; root:xnu-13432.1.9~1/RELEASE_ARM64_T8132 arm64"
+  },
+  "fixture": {
+    "path": "fixtures/checkers-replay.json",
+    "sha256": "a133e449b11960328ccb56b3ffe07e07b6e4280265c79086253352e1dfb755c2",
+    "expected": {
+      "initial": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+      "first_move": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+      "second_move": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+    },
+    "sampled_ticks": [
+      0,
+      20,
+      40,
+      600
+    ]
+  },
+  "configuration": {
+    "width": 1280,
+    "height": 720,
+    "ticks": 600,
+    "sample_interval_ticks": 10,
+    "warmup_runs": 1,
+    "timed_runs": 5,
+    "elapsed_includes_hash": false
+  },
+  "paths": {
+    "raster_fill_blit_present": {
+      "median_ns": 384042,
+      "median_render_ns": 56005,
+      "median_readback_ns": 58085,
+      "median_hash_ns": 38764792,
+      "min_ns": 372917,
+      "max_ns": 432250,
+      "counters": {
+        "pixels_written": 938736,
+        "present_regions": 3604,
+        "present_bytes": 3690496,
+        "samples": 61
+      },
+      "hashes": {
+        "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+        "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+        "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+        "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+      },
+      "runs": [
+        {
+          "path": "raster_fill_blit_present",
+          "run": 0,
+          "phase": "warmup",
+          "elapsed_ns": 1410000,
+          "render_ns": 258085,
+          "readback_ns": 71793,
+          "hash_ns": 35956958,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "pixels_written": 938736,
+            "present_regions": 3604,
+            "present_bytes": 3690496,
+            "samples": 61
+          }
+        },
+        {
+          "path": "raster_fill_blit_present",
+          "run": 1,
+          "phase": "timed",
+          "elapsed_ns": 432250,
+          "render_ns": 56589,
+          "readback_ns": 58295,
+          "hash_ns": 38856792,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "pixels_written": 938736,
+            "present_regions": 3604,
+            "present_bytes": 3690496,
+            "samples": 61
+          }
+        },
+        {
+          "path": "raster_fill_blit_present",
+          "run": 2,
+          "phase": "timed",
+          "elapsed_ns": 425750,
+          "render_ns": 58464,
+          "readback_ns": 57920,
+          "hash_ns": 38764792,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "pixels_written": 938736,
+            "present_regions": 3604,
+            "present_bytes": 3690496,
+            "samples": 61
+          }
+        },
+        {
+          "path": "raster_fill_blit_present",
+          "run": 3,
+          "phase": "timed",
+          "elapsed_ns": 384042,
+          "render_ns": 56005,
+          "readback_ns": 58085,
+          "hash_ns": 43044041,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "pixels_written": 938736,
+            "present_regions": 3604,
+            "present_bytes": 3690496,
+            "samples": 61
+          }
+        },
+        {
+          "path": "raster_fill_blit_present",
+          "run": 4,
+          "phase": "timed",
+          "elapsed_ns": 372917,
+          "render_ns": 55293,
+          "readback_ns": 58084,
+          "hash_ns": 36508250,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "pixels_written": 938736,
+            "present_regions": 3604,
+            "present_bytes": 3690496,
+            "samples": 61
+          }
+        },
+        {
+          "path": "raster_fill_blit_present",
+          "run": 5,
+          "phase": "timed",
+          "elapsed_ns": 373416,
+          "render_ns": 55039,
+          "readback_ns": 58122,
+          "hash_ns": 36461292,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "pixels_written": 938736,
+            "present_regions": 3604,
+            "present_bytes": 3690496,
+            "samples": 61
+          }
+        }
+      ]
+    },
+    "gles_instanced_procedural": {
+      "median_ns": 3910917,
+      "median_render_ns": 271709,
+      "median_readback_ns": 3201081,
+      "median_hash_ns": 38866458,
+      "min_ns": 3866292,
+      "max_ns": 4415208,
+      "readback_bytes": 224870400,
+      "counters": {
+        "draws": 6,
+        "instances": 69,
+        "vertices": 414,
+        "fragments": 17664,
+        "primitive_tests": 138,
+        "texture_samples": 0,
+        "bytes_written": 3754944,
+        "simulated_cycles": 957115
+      },
+      "hashes": {
+        "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+        "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+        "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+        "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+      },
+      "runs": [
+        {
+          "path": "gles_instanced_procedural",
+          "run": 0,
+          "phase": "warmup",
+          "elapsed_ns": 4640834,
+          "render_ns": 275918,
+          "readback_ns": 3497451,
+          "hash_ns": 41337666,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "readback_bytes": 224870400,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "draws": 6,
+            "instances": 69,
+            "vertices": 414,
+            "fragments": 17664,
+            "primitive_tests": 138,
+            "texture_samples": 0,
+            "bytes_written": 3754944,
+            "simulated_cycles": 957115
+          }
+        },
+        {
+          "path": "gles_instanced_procedural",
+          "run": 1,
+          "phase": "timed",
+          "elapsed_ns": 3893542,
+          "render_ns": 280706,
+          "readback_ns": 3174836,
+          "hash_ns": 38717750,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "readback_bytes": 224870400,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "draws": 6,
+            "instances": 69,
+            "vertices": 414,
+            "fragments": 17664,
+            "primitive_tests": 138,
+            "texture_samples": 0,
+            "bytes_written": 3754944,
+            "simulated_cycles": 957115
+          }
+        },
+        {
+          "path": "gles_instanced_procedural",
+          "run": 2,
+          "phase": "timed",
+          "elapsed_ns": 3910917,
+          "render_ns": 268876,
+          "readback_ns": 3201081,
+          "hash_ns": 39507916,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "readback_bytes": 224870400,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "draws": 6,
+            "instances": 69,
+            "vertices": 414,
+            "fragments": 17664,
+            "primitive_tests": 138,
+            "texture_samples": 0,
+            "bytes_written": 3754944,
+            "simulated_cycles": 957115
+          }
+        },
+        {
+          "path": "gles_instanced_procedural",
+          "run": 3,
+          "phase": "timed",
+          "elapsed_ns": 4415208,
+          "render_ns": 271709,
+          "readback_ns": 3565791,
+          "hash_ns": 41639500,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "readback_bytes": 224870400,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "draws": 6,
+            "instances": 69,
+            "vertices": 414,
+            "fragments": 17664,
+            "primitive_tests": 138,
+            "texture_samples": 0,
+            "bytes_written": 3754944,
+            "simulated_cycles": 957115
+          }
+        },
+        {
+          "path": "gles_instanced_procedural",
+          "run": 4,
+          "phase": "timed",
+          "elapsed_ns": 3866292,
+          "render_ns": 269824,
+          "readback_ns": 3161512,
+          "hash_ns": 38866458,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "readback_bytes": 224870400,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "draws": 6,
+            "instances": 69,
+            "vertices": 414,
+            "fragments": 17664,
+            "primitive_tests": 138,
+            "texture_samples": 0,
+            "bytes_written": 3754944,
+            "simulated_cycles": 957115
+          }
+        },
+        {
+          "path": "gles_instanced_procedural",
+          "run": 5,
+          "phase": "timed",
+          "elapsed_ns": 4073625,
+          "render_ns": 273084,
+          "readback_ns": 3354792,
+          "hash_ns": 38784500,
+          "frames_sampled": 61,
+          "frames_hashed": 4,
+          "readback_bytes": 224870400,
+          "hashes": {
+            "tick_0": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+            "tick_20": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+            "tick_40": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+            "tick_600": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+          },
+          "counters": {
+            "draws": 6,
+            "instances": 69,
+            "vertices": 414,
+            "fragments": 17664,
+            "primitive_tests": 138,
+            "texture_samples": 0,
+            "bytes_written": 3754944,
+            "simulated_cycles": 957115
+          }
+        }
+      ]
+    }
+  },
+  "per_path_median_ns": {
+    "raster_fill_blit_present": 384042,
+    "gles_instanced_procedural": 3910917
+  },
+  "per_path_render_median_ns": {
+    "raster_fill_blit_present": 56005,
+    "gles_instanced_procedural": 271709
+  },
+  "per_path_readback_median_ns": {
+    "raster_fill_blit_present": 58085,
+    "gles_instanced_procedural": 3201081
+  },
+  "per_path_hash_median_ns": {
+    "raster_fill_blit_present": 38764792,
+    "gles_instanced_procedural": 38866458
+  },
+  "draw_calls": 6,
+  "instances": 69,
+  "draw_calls_saved_vs_non_instanced": 63,
+  "non_instanced_equivalent_draws": 69,
+  "elapsed_median_delta_ns": 3526875,
+  "elapsed_median_ratio_gles_over_raster": 10.1836,
+  "render_median_delta_ns": 215704,
+  "render_median_ratio_gles_over_raster": 4.8515,
+  "comparison": {
+    "render_median_delta_ns": 215704,
+    "render_median_ratio_gles_over_raster": 4.8515,
+    "elapsed_median_delta_ns": 3526875,
+    "elapsed_median_ratio_gles_over_raster": 10.1836,
+    "readback_median_ns": {
+      "raster_fill_blit_present": 58085,
+      "gles_instanced_procedural": 3201081
+    },
+    "hash_median_ns": {
+      "raster_fill_blit_present": 38764792,
+      "gles_instanced_procedural": 38866458
+    },
+    "draw_calls": 6,
+    "instances": 69,
+    "non_instanced_equivalent_draws": 69,
+    "draw_calls_saved_vs_non_instanced": 63,
+    "draw_call_delta": -63,
+    "gles_vertices": 414,
+    "gles_fragments": 17664,
+    "gles_texture_samples": 0,
+    "gles_bytes_written": 3754944,
+    "gles_simulated_cycles": 957115,
+    "gles_readback_bytes": 224870400,
+    "raster_pixels_written": 938736,
+    "raster_present_regions": 3604,
+    "raster_present_bytes": 3690496,
+    "note": "The comparison uses render_ns, not elapsed_ns. GLES readback is verification overhead, not rendering: readback_ns covers the 61 full-frame read_pixels copies. Byte counters are per path, not like-for-like; GLES bytes_written includes the full-surface clear while raster present_bytes counts dirty-tile presentations."
+  },
+  "admission": {
+    "instancing": {
+      "decision": "adopted",
+      "workload": "checkers",
+      "evidence": {
+        "instanced_board_draws": 1,
+        "instanced_board_instances": 64,
+        "gles_draws": 6,
+        "noninstanced_equivalent_draws": 69,
+        "draw_calls_saved": 63,
+        "draw_calls_saved_vs_non_instanced": 63,
+        "gles_vertices": 414,
+        "noninstanced_equivalent_vertices": 414
+      },
+      "rationale": "One instanced draw replaces 64 board draw calls; with the 5 move/sprite draws the non-instanced equivalent is 69 draws versus 6 measured, a 63-draw-call reduction. Vertex count is unchanged. This is a draw-call win, not a host-time win."
+    },
+    "fbo": {
+      "decision": "deferred",
+      "workload": "checkers",
+      "evidence": {
+        "fbo_commands": 0,
+        "render_target": "default_framebuffer"
+      },
+      "rationale": "Checkers renders only to the default framebuffer."
+    },
+    "texture_arrays": {
+      "decision": "deferred",
+      "workload": "checkers",
+      "evidence": {
+        "texture_samples": 0,
+        "sprite": "procedural_circle_no_texture"
+      },
+      "rationale": "Checkers samples no textures, so array layers cannot show a win."
+    },
+    "srgb": {
+      "decision": "deferred",
+      "workload": "checkers",
+      "evidence": {
+        "default_framebuffer_format": "Rgba8_linear",
+        "srgb_attachments": 0
+      },
+      "rationale": "Checkers uses only the linear RGBA8 default framebuffer."
+    },
+    "blend": {
+      "decision": "deferred",
+      "workload": "checkers",
+      "evidence": {
+        "blend_enabled": "false"
+      },
+      "rationale": "Checkers uses opaque overwrite; blend is never enabled."
+    },
+    "stencil": {
+      "decision": "deferred",
+      "workload": "checkers",
+      "evidence": {
+        "stencil_enabled": "false",
+        "depth_enabled": "false"
+      },
+      "rationale": "Checkers performs no stencil or depth-tested work."
+    }
+  },
+  "notes": [
+    "Both paths replay the same commands and 60 Hz sampling schedule; only the four contract ticks are hashed.",
+    "render_ns times pipeline commands only (clear, buffer updates, draws; for raster, Checkers advance_to including fill_rect/blit).",
+    "readback_ns times surface transfer only: GLES read_pixels calls; for raster, the dirty-tile present traversal. GLES readback is verification overhead, not rendering.",
+    "hash_ns times the four SHA-256 computations. Hashing runs after elapsed_ns is captured, so elapsed_ns excludes hash_ns.",
+    "elapsed_ns is the total host wall-clock for construction, replay, sampling and capture copies; render_ns + readback_ns <= elapsed_ns.",
+    "The render-only comparison is comparison.render_median_ratio_gles_over_raster. No host-time win is claimed.",
+    "Host medians vary with machine load; independent re-runs may differ, so compare paths within a run and rely on counters for determinism.",
+    "Non-instanced equivalent = 64 board draws (one per square instance) + 5 move/sprite draws (1 sprite at tick 0, repaint+sprite at ticks 20 and 40) = 69 draws.",
+    "A deferred feature means Checkers does not exercise it, not that it is known to be slow.",
+    "The warm-up run is reported but excluded from the medians."
+  ]
+}

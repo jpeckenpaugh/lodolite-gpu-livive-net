@@ -1,0 +1,15 @@
+[package]
+name = "lodolite-gles"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dev-dependencies]
+lodolite-raster = { path = "../raster" }
+
+[[example]]
+name = "checkers_parity"
+path = "examples/checkers_parity.rs"

@@ -1,0 +1,108 @@
+//! Parameterised built-in programs and their uniform state.
+//!
+//! A GLSL front end is deliberately deferred; `BuiltinProgram` is the small
+//! static IR that the M0 workloads use.
+
+use crate::{BuiltinProgram, Context, Error, Uniform};
+
+pub(crate) fn identity() -> [f32; 16] {
+    [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ]
+}
+
+pub(crate) struct Program {
+    pub(crate) kind: BuiltinProgram,
+    /// Column-major model-view-projection matrix.
+    pub(crate) mvp: [f32; 16],
+    /// Column-major texture coordinate transform.
+    pub(crate) tex_matrix: [f32; 16],
+    pub(crate) color: [f32; 4],
+    pub(crate) layer: u32,
+}
+
+impl Program {
+    pub(crate) fn new(kind: BuiltinProgram) -> Self {
+        Program {
+            kind,
+            mvp: identity(),
+            tex_matrix: identity(),
+            color: [1.0, 1.0, 1.0, 1.0],
+            layer: 0,
+        }
+    }
+}
+
+impl Context {
+    /// Set a matrix uniform on the currently bound program. Passing a
+    /// non-matrix slot (`Color` or `Layer`) has no effect.
+    pub fn uniform_mat4(&mut self, name: Uniform, value: &[f32; 16]) -> Result<(), Error> {
+        let program = self.bound_program_mut()?;
+        match name {
+            Uniform::Mvp => program.mvp = *value,
+            Uniform::TextureMatrix => program.tex_matrix = *value,
+            Uniform::Color | Uniform::Layer => {}
+        }
+        Ok(())
+    }
+
+    /// Set a vector uniform on the currently bound program. `Color` stores all
+    /// four components; `Layer` stores `value[0]` rounded down. Passing a
+    /// matrix slot has no effect.
+    pub fn uniform_vec4(&mut self, name: Uniform, value: [f32; 4]) -> Result<(), Error> {
+        let program = self.bound_program_mut()?;
+        match name {
+            Uniform::Color => program.color = value,
+            Uniform::Layer => {
+                if !value[0].is_finite() || value[0] < 0.0 {
+                    return Err(Error::InvalidParameter);
+                }
+                program.layer = floor_to_u32(value[0]);
+            }
+            Uniform::Mvp | Uniform::TextureMatrix => {}
+        }
+        Ok(())
+    }
+
+    fn bound_program_mut(&mut self) -> Result<&mut crate::program::Program, Error> {
+        let id = self.bound_program.ok_or(Error::MissingBinding)?;
+        self.programs
+            .get_mut(id.0 as usize)
+            .ok_or(Error::InvalidHandle)
+    }
+}
+
+/// Truncating floor for non-negative finite values, without `std` float math.
+pub(crate) fn floor_to_u32(value: f32) -> u32 {
+    if value >= u32::MAX as f32 {
+        u32::MAX
+    } else {
+        value as u32
+    }
+}
+
+/// Column-major orthographic projection for a top-left-origin pixel space.
+/// `(0,0)` maps to NDC `(-1,-1)` and `(width,height)` to `(1,1)`; the viewport
+/// then maps NDC y = -1 to the top row, matching the framebuffer convention.
+pub fn ortho_pixels(width: u32, height: u32) -> [f32; 16] {
+    let w = width as f32;
+    let h = height as f32;
+    [
+        2.0 / w,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        2.0 / h,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        -1.0,
+        0.0,
+        1.0,
+    ]
+}
