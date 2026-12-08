@@ -1,0 +1,3 @@
+[submodule "lodolite-livive-net"]
+	path = lodolite-livive-net
+	url = git@github.com:jpeckenpaugh/lodolite-livive-net.git

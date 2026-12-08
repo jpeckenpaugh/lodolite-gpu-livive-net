@@ -1,0 +1,370 @@
+{
+  "browser_user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "model_sha256": "4b603237070ad9084433537bf8d6c7470d0fc583e6a4f1f03c00cd17264e7095",
+  "wasm_sha256": "25b118c422bc25d172b29fda3e094ff3e481fd096d9519150c92f3ba16d6981a",
+  "wasm_bytes": 45116,
+  "instantiate_ms": 0.3999999761581421,
+  "mode": "benchmark",
+  "warmup": 2,
+  "repeats": 5,
+  "parity": {
+    "two_submissions": {
+      "imports": 1,
+      "import_bytes": 9600,
+      "tile_loads": 72,
+      "weight_bytes": 18432,
+      "compute_cycles": 2448,
+      "cycles": 3600,
+      "useful_macs": 55296
+    },
+    "restored_completion_tick": 5400,
+    "first_sha256": "87138e625e4673b278b1dfe865f10cc0e4bb33f3bde55b2e3b0c1af3403f4bd7",
+    "second_sha256": "87138e625e4673b278b1dfe865f10cc0e4bb33f3bde55b2e3b0c1af3403f4bd7"
+  },
+  "frames": [
+    {
+      "hz": 1,
+      "tick": 0,
+      "dirty_tiles": [],
+      "dirty_count": 3600,
+      "frame_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85"
+    },
+    {
+      "hz": 1,
+      "tick": 600,
+      "dirty_tiles": [
+        [
+          4,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          2,
+          5
+        ]
+      ],
+      "dirty_count": 3,
+      "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+    },
+    {
+      "hz": 10,
+      "tick": 0,
+      "dirty_tiles": [],
+      "dirty_count": 3600,
+      "frame_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85"
+    },
+    {
+      "hz": 10,
+      "tick": 60,
+      "dirty_tiles": [
+        [
+          4,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          2,
+          5
+        ]
+      ],
+      "dirty_count": 3,
+      "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+    },
+    {
+      "hz": 10,
+      "tick": 600,
+      "dirty_tiles": [],
+      "dirty_count": 0,
+      "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+    },
+    {
+      "hz": 60,
+      "tick": 0,
+      "dirty_tiles": [],
+      "dirty_count": 3600,
+      "frame_sha256": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85"
+    },
+    {
+      "hz": 60,
+      "tick": 20,
+      "dirty_tiles": [
+        [
+          3,
+          4
+        ],
+        [
+          2,
+          5
+        ]
+      ],
+      "dirty_count": 2,
+      "frame_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+      "restored_frame_sha256": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+      "restored_tiles": [
+        [
+          3,
+          4
+        ],
+        [
+          2,
+          5
+        ]
+      ]
+    },
+    {
+      "hz": 60,
+      "tick": 40,
+      "dirty_tiles": [
+        [
+          4,
+          3
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "dirty_count": 2,
+      "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+    },
+    {
+      "hz": 60,
+      "tick": 60,
+      "dirty_tiles": [],
+      "dirty_count": 0,
+      "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+    },
+    {
+      "hz": 60,
+      "tick": 600,
+      "dirty_tiles": [],
+      "dirty_count": 0,
+      "frame_sha256": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+    }
+  ],
+  "tensor": [
+    {
+      "batch": 1,
+      "setup_ms": 0.09999996423721313,
+      "first_submit_ms": 0.5,
+      "warm_ms": [
+        0.6000000238418579,
+        0.5,
+        0.5,
+        0.5,
+        0.5999999642372131
+      ],
+      "median_ms": 0.5,
+      "cycles": 1728,
+      "cycles_per_vector": 1728,
+      "compute_cycles": 1152,
+      "compute_util_pct": 3.125,
+      "total_util_pct": 2.0833333333333335,
+      "imports": 1,
+      "import_bytes": 9600,
+      "tile_loads_per_submit": 36,
+      "weight_bytes_per_submit": 9216,
+      "input_copy_bytes": 384,
+      "output_copy_bytes": 384
+    },
+    {
+      "batch": 2,
+      "setup_ms": 0,
+      "first_submit_ms": 0.6000000238418579,
+      "warm_ms": [
+        0.5,
+        0.6000000238418579,
+        0.5,
+        0.6000000238418579,
+        0.3999999761581421
+      ],
+      "median_ms": 0.5,
+      "cycles": 1764,
+      "cycles_per_vector": 882,
+      "compute_cycles": 1188,
+      "compute_util_pct": 6.0606060606060606,
+      "total_util_pct": 4.081632653061225,
+      "imports": 1,
+      "import_bytes": 9600,
+      "tile_loads_per_submit": 36,
+      "weight_bytes_per_submit": 9216,
+      "input_copy_bytes": 768,
+      "output_copy_bytes": 768
+    },
+    {
+      "batch": 7,
+      "setup_ms": 0,
+      "first_submit_ms": 0.5999999642372131,
+      "warm_ms": [
+        0.7000000476837158,
+        0.5999999642372131,
+        0.6000000238418579,
+        0.5999999642372131,
+        0.6000000238418579
+      ],
+      "median_ms": 0.6000000238418579,
+      "cycles": 1944,
+      "cycles_per_vector": 277.7142857142857,
+      "compute_cycles": 1368,
+      "compute_util_pct": 18.42105263157895,
+      "total_util_pct": 12.962962962962964,
+      "imports": 1,
+      "import_bytes": 9600,
+      "tile_loads_per_submit": 36,
+      "weight_bytes_per_submit": 9216,
+      "input_copy_bytes": 2688,
+      "output_copy_bytes": 2688
+    },
+    {
+      "batch": 16,
+      "setup_ms": 0,
+      "first_submit_ms": 0.699999988079071,
+      "warm_ms": [
+        0.699999988079071,
+        0.699999988079071,
+        0.699999988079071,
+        0.7000000476837158,
+        0.699999988079071
+      ],
+      "median_ms": 0.699999988079071,
+      "cycles": 2268,
+      "cycles_per_vector": 141.75,
+      "compute_cycles": 1692,
+      "compute_util_pct": 34.04255319148936,
+      "total_util_pct": 25.396825396825395,
+      "imports": 1,
+      "import_bytes": 9600,
+      "tile_loads_per_submit": 36,
+      "weight_bytes_per_submit": 9216,
+      "input_copy_bytes": 6144,
+      "output_copy_bytes": 6144
+    },
+    {
+      "batch": 17,
+      "setup_ms": 0,
+      "first_submit_ms": 0.8999999761581421,
+      "warm_ms": [
+        0.6000000238418579,
+        0.800000011920929,
+        0.699999988079071,
+        0.699999988079071,
+        0.699999988079071
+      ],
+      "median_ms": 0.699999988079071,
+      "cycles": 2304,
+      "cycles_per_vector": 135.52941176470588,
+      "compute_cycles": 1728,
+      "compute_util_pct": 35.416666666666664,
+      "total_util_pct": 26.5625,
+      "imports": 1,
+      "import_bytes": 9600,
+      "tile_loads_per_submit": 36,
+      "weight_bytes_per_submit": 9216,
+      "input_copy_bytes": 6528,
+      "output_copy_bytes": 6528
+    },
+    {
+      "batch": 128,
+      "setup_ms": 0,
+      "first_submit_ms": 2.199999988079071,
+      "warm_ms": [
+        2,
+        2.099999964237213,
+        2.100000023841858,
+        2,
+        2.099999964237213
+      ],
+      "median_ms": 2.099999964237213,
+      "cycles": 6300,
+      "cycles_per_vector": 49.21875,
+      "compute_cycles": 5724,
+      "compute_util_pct": 80.50314465408805,
+      "total_util_pct": 73.14285714285714,
+      "imports": 1,
+      "import_bytes": 9600,
+      "tile_loads_per_submit": 36,
+      "weight_bytes_per_submit": 9216,
+      "input_copy_bytes": 49152,
+      "output_copy_bytes": 49152
+    }
+  ],
+  "raster": [
+    {
+      "requested_hz": 10,
+      "achieved_present_hz": 9.9960015993007,
+      "intervals_ms": 2000.800000011921,
+      "presentations": 21,
+      "changed_presentations": 2,
+      "pixels_written": 938736,
+      "canvas_region_bytes": 3689472,
+      "max_completion_lateness_ms": 2.199999988079071
+    },
+    {
+      "requested_hz": 1,
+      "achieved_present_hz": 0.9998500225204602,
+      "intervals_ms": 2000.2999999523163,
+      "presentations": 3,
+      "changed_presentations": 2,
+      "pixels_written": 938736,
+      "canvas_region_bytes": 3689472,
+      "max_completion_lateness_ms": 1.800000011920929
+    },
+    {
+      "requested_hz": 60,
+      "achieved_present_hz": 60.0450337753315,
+      "intervals_ms": 1998.5,
+      "presentations": 121,
+      "changed_presentations": 3,
+      "pixels_written": 938736,
+      "canvas_region_bytes": 3690496,
+      "max_completion_lateness_ms": 4.533333321412101
+    }
+  ],
+  "samples_checked": 74,
+  "browser": "Google Chrome 158.0.8127.108",
+  "machine": "macOS-27.0.1-arm64-arm-64bit",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "cpu_model": "Apple M4",
+  "build": {
+    "profile": "release",
+    "target": "wasm32-unknown-unknown",
+    "command": [
+      "cargo",
+      "build",
+      "--release",
+      "--locked",
+      "--offline",
+      "--target",
+      "wasm32-unknown-unknown",
+      "--target-dir",
+      "/Users/jarad/git/tmp-ll/target",
+      "-p",
+      "lodolite-browser"
+    ]
+  },
+  "workloads": {
+    "tensor": {
+      "artifact": "Tiny 2.1 TNY2",
+      "layer": "wq[0]",
+      "layer_sha256": "32326e68feef88cfcdf6fca5500a3438d9011b246b03f0590e00a3a8707c373c",
+      "shape": [
+        96,
+        96
+      ]
+    },
+    "raster": {
+      "trace": "Checkers replay",
+      "surface_rgba8": [
+        1280,
+        720
+      ],
+      "trace_sha256": "a133e449b11960328ccb56b3ffe07e07b6e4280265c79086253352e1dfb755c2"
+    }
+  }
+}

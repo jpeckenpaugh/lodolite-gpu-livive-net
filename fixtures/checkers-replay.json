@@ -1,0 +1,28 @@
+{
+  "ticks_per_second": 600,
+  "positions": [
+    {
+      "tick": 0,
+      "column": 2,
+      "row": 5,
+      "frame": "initial"
+    },
+    {
+      "tick": 20,
+      "column": 3,
+      "row": 4,
+      "frame": "first_move"
+    },
+    {
+      "tick": 40,
+      "column": 4,
+      "row": 3,
+      "frame": "second_move"
+    }
+  ],
+  "rgba_frame_sha256": {
+    "initial": "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+    "first_move": "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+    "second_move": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+  }
+}
