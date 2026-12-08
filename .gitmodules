@@ -1,3 +1,6 @@
 [submodule "lodolite-livive-net"]
 	path = lodolite-livive-net
 	url = git@github.com:jpeckenpaugh/lodolite-livive-net.git
+[submodule "cp-livive-net"]
+	path = cp-livive-net
+	url = git@github.com:jpeckenpaugh/cp-livive-net.git

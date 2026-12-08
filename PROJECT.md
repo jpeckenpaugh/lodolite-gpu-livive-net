@@ -13,7 +13,7 @@ The [sprint contract](som.md) defines acceptance. [Adopted design decisions and 
 | 4 · Browser and report | Wasm interfaces, browser parity runner and reproducible benchmark report | Run both real workloads in a documented browser and match native results. Report cold and repeated calls, virtual cycles, elapsed time, transfer boundaries and requested/achieved frame rates. Bundle workloads, interfaces, replay tests and report. |
 | 5 · Upstream decision | Measured bottlenecks, reusable pieces and candidate upstream changes | Present the evidence, smallest proposed changes, proposed regression checks and pieces that should stay local. Obtain the user's decision before upstream implementation. |
 
-Stages 1 and 2 may proceed independently. Stage 3 needs both devices to finish its combined gate. Stage 4 closes the prototype sprint. Stage 5 is the later integration review.
+The PM accepted the prototype through Stage 4 and the Stage 5 proposal. The local implementation and reviewed reports are recorded in commit `0b626cf`. The next decision is whether to authorize the [benchmark-only upstream patch](docs/upstream-proposal.md).
 
 ## Status and handoff register
 
@@ -38,18 +38,17 @@ The baseline agent delivered `tools/verify-baseline.py`. The independent verifie
 
 ## Review and reproduce locally
 
-Run from the repository root. The quick gate needs Python 3.9+, Git, Cargo, rustc, the installed `wasm32-unknown-unknown` target, Chrome or Chromium, the pinned Lodolite submodule, and the Tiny model and reference files identified in [the contract](som.md). By default the model is `../tiny-rs-livive-net/dos/TINY.BIN` and the Rust reference crate is `../xbox-hv/tiny-rs/tiny-core`. Use `--model` and `--tiny-core` for alternate paths on the unified command. Use `--browser` for an alternate Chrome executable. The real browser run uses an ephemeral profile and a loopback HTTP port. The verifiers use only Python's standard library.
+Run from the repository root. For a fresh clone, run `git submodule update --init -- lodolite-livive-net` to fetch the pinned simulator. For a rustup-managed toolchain, `rustup target add wasm32-unknown-unknown` installs the browser build target. The quick gate needs Python 3.9+, Git, Cargo, rustc, the installed `wasm32-unknown-unknown` target, Chrome or Chromium, the pinned Lodolite submodule, and the Tiny model and reference files identified in [the contract](som.md). By default the model is `../tiny-rs-livive-net/dos/TINY.BIN` and the Rust reference crate is `../xbox-hv/tiny-rs/tiny-core`. Use `--model` and `--tiny-core` for alternate paths on the unified command. Use `--browser` for an alternate Chrome executable. The real browser run uses an ephemeral profile and a loopback HTTP port. The verifiers use only Python's standard library.
 
 | Purpose | Command |
 |---|---|
-| Reproduce the quick verification evidence, including the baseline and real browser | `python3 tools/verify-prototype.py --quick` |
-| Compare with the saved quick report without overwriting it | `python3 tools/verify-prototype.py --quick --output /tmp/lodolite-quick-review.json` |
+| Run baseline, native and real-browser checks with a separate review report | `python3 tools/verify-prototype.py --quick --output /tmp/lodolite-quick-review.json` |
 | Inspect clipped blit, dirty-region and tensor-resume unit/integration tests | `cargo test --workspace --locked --offline` |
 | Run native observation checks alone | `python3 tools/verify-native-quick.py` |
 | Reproduce fidelity against Tiny's actual Rust math and the six native batch sizes | `python3 poc/quant/verify.py` (requires the Tiny Rust reference crate and Cargo's offline cache for its dependencies, including libm 0.2.16) |
 | Re-run the paced browser and tensor benchmarks into a separate file | `python3 tools/browser/verify.py --benchmark --output /tmp/lodolite-browser-review.json` |
 
-The [quick report](reports/quick-verification.json) includes the input and source fingerprints, commands, toolchain, browser version, expected and observed hashes, cycle and tile counters, coverage and diagnostics. All three checks must pass. A missing prerequisite, a failed assertion, an absent child report or an unavailable browser yields a nonzero exit. The unified command writes the latest result even on failure. Use `--output` to retain earlier evidence. The [browser benchmark](reports/browser-benchmark.json) records the wall-clock runs separately.
+The [quick report](reports/quick-verification.json) includes the input and source fingerprints, commands, toolchain, browser version, expected and observed hashes, cycle and tile counters, coverage and diagnostics. All three checks must pass. A missing prerequisite, a failed assertion, an absent child report or an unavailable browser yields a nonzero exit. Omitting `--output` replaces the tracked `reports/quick-verification.json`, including on failure. Use the separate review path above for routine runs. The [browser benchmark](reports/browser-benchmark.json) records the wall-clock runs separately.
 
 ### Independent quick handoff
 
@@ -60,3 +59,7 @@ The independent reviewer also ran the native workspace suite (seven tests) and `
 ### Independent benchmark and integration review
 
 An independent paced Chrome run reproduced the expected simulation cycles, transfer counters and utilization for six tensor batches, all three raster presentation counts and region byte totals, and identical parity and frame hashes. The final saved browser report identifies the Apple M4 host, Chrome build, release Wasm target and exact cargo command, Tiny model and layer hashes, trace hash and tested Wasm binary digest. The gate reviewer matched the final binary digest against the quick report and the built Wasm file. The PM accepted Stage 4. The integration proposal's numerical claims and links were checked against those reports and the native scheduler. The proposed first upstream change is a benchmark regression for the pinned Tiny layer. The PM accepted the Stage 5 proposal for user review. Upstream implementation awaits the user's decision.
+
+## Client portal integration
+
+The portal integration owner registered `cp-livive-net/` from `git@github.com:jpeckenpaugh/cp-livive-net.git` at `2bcf1ee7b671356ec2b03e0b22bac1472f47e02c`, the observed `main` tip. Editable paths were `.gitmodules`, the `cp-livive-net` gitlink and this register. From the workspace root, `git submodule update --init -- cp-livive-net` retrieves the pinned source with authorized GitHub SSH access. `git ls-files --stage -- cp-livive-net` showed mode `160000` and the recorded revision. `git submodule status -- cp-livive-net` showed the matching checkout. The portal's [.github/workflows/ci.yml](cp-livive-net/.github/workflows/ci.yml) defines its tests and build reports. No local integration blocker was observed. The independent reviewer confirmed the exact SSH URL, gitlink, original Lodolite pin and workflow description. The PM accepted the integration separately from the numbered prototype gates.

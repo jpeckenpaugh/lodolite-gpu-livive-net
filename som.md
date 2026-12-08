@@ -2,6 +2,8 @@
 
 **Objective.** Extend Lodolite to support two workloads: **quantized tensor projections** using its existing 16 × 16 systolic array, and **deterministic 2D rasterization** through a basic framebuffer driver. Deliver each capability as a working Rust `no_std` implementation with a Wasm-callable interface, a representative workload, and reproducible correctness and performance measurements.
 
+The local prototype fulfilled this contract in commit `0b626cf`. The [project register](PROJECT.md) links the accepted evidence and reproduction commands. The [upstream integration proposal](docs/upstream-proposal.md) covers the separate decision about adoption.
+
 ## 1. Quantized tensor operations
 
 Use one linear projection from Tiny as the reference workload. Import its quantized weights into a projection session once, then apply those weights to either a single activation vector or a batch. This exercises two conditions that matter for inference: how efficiently the array handles one vector during character generation, and how much utilization improves when several vectors share the same weights.
@@ -20,7 +22,7 @@ For each finite float32 activation row, use Tiny's symmetric quantizer. Set `m =
 
 The fixture vectors before quantization are 96 zeros, a leading one followed by 95 zeros, and alternating +1 and −1 starting with +1. Hash each ordered integer result as 96 little-endian i32 values. For the Rust comparison use the local Tiny workspace's `tiny-core/src/math.rs` (SHA-256 `82369b8b4b88826e7083369a8a078aaa334fc3def8161efecb3abda3c2e07544`) and `src/format.rs` (SHA-256 `5cc17db81a2eb4920a48ba71068081e05d33f02c7950a436bba867d3abeedd7b`). Record the Rust build inputs with the benchmark report.
 
-Import the projection once per session. The single-array baseline streams every activation in a submission under each of 36 active 16 × 16 tiles. Submit the same batch twice on one handle, reusing the output buffer. Assert one model import, 36 tile loads per submission (9,216 weight bytes each sweep), and identical fresh outputs. Report model-import bytes, array weight bytes, and guest/host copies separately. For batches of 1, 2, 7, 16, 17, and 128, report compute-only and load-inclusive utilization. Time session setup and repeated submissions separately in the browser and record warm-up, repetition count, and the timed interval.
+The native model loader accepts the full TNY2 artifact. In the browser the runner verifies the model digest and the host extracts the 9,600-byte layer for the Wasm import. The session import counter counts these layer bytes. Import the projection once per session. The single-array baseline streams every activation in a submission under each of 36 active 16 × 16 tiles. Submit the same batch twice on one handle, reusing the output buffer. Assert one model import, 36 tile loads per submission (9,216 weight bytes each sweep), and identical fresh outputs. Report model-import bytes, array weight bytes, and guest/host copies separately. For batches of 1, 2, 7, 16, 17, and 128, report compute-only and load-inclusive utilization. Time session setup and repeated submissions separately in the browser and record warm-up, repetition count, and the timed interval.
 
 ## 2. Deterministic 2D rasterization
 
@@ -32,7 +34,7 @@ Add a framebuffer device with three guest-facing operations: `fill_rect`, `blit`
 | Dirty-region reporting | A piece move identifies the affected board regions. An idle board reports no changes. Benchmarks distinguish pixels written by the rasterizer from bytes copied for presentation. |
 | Configurable framebuffer observation | Demonstrate a **1280 × 720 display targeting 10 Hz by default**, a low-frequency view at 1 Hz or slower, and a focused replay sampled at 60 Hz. All three reproduce identical pixels at common simulation ticks. |
 
-The observation cadence belongs to the caller. The raster workload will retain timed drawing commands so a 60 Hz replay can expose changes between default 10 Hz samples. Benchmark reports will distinguish requested cadence from achieved presentation rate on the test machine.
+The observation cadence belongs to the caller. The raster workload will retain timed drawing commands so a 60 Hz replay can expose changes between default 10 Hz samples. Benchmark reports distinguish requested cadence from achieved presentation rate on the test machine. The browser report measures host-paced Canvas calls and counts logical dirty-region bytes submitted for presentation.
 
 ### Checkers replay fixture
 
