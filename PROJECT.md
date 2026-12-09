@@ -146,10 +146,11 @@ measured no horizontal overflow at any of the three viewports. Screenshots,
 `results.json` and a harness reference are in
 [`reports/ux-2026-12-09/`](reports/ux-2026-12-09/).
 
-Recorded follow-up: the committed Quickstart PDF and screenshots still show the
-previous stacked layout. Their instructions remain accurate, but the captures
-and `web/quickstart.sh` crop coordinates need one owner-approved regeneration
-before they are treated as current. Deployed from `dfe5d2c`: hosted run
+The committed Quickstart PDF and screenshots were refreshed for the current
+panel in `c0f584e` (captures and crop boxes measured from the live DOM) and
+`38cde9e` (guide copy). The guide now shows the Tests workbench, the evidence
+revealed state, the device screens and the `(i)` control, still exactly four
+Letter pages. Deployed from `dfe5d2c`: hosted run
 `48262554087` passed and the live `index.html`, `web/panel.js` and
 `web/panel.css` match the commit byte for byte.
 

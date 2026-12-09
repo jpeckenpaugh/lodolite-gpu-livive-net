@@ -277,10 +277,10 @@ Constraints:
 Generation is a committed script (`web/quickstart.sh` or equivalent) using
 headless Chrome; the PDF is committed so Pages needs no build.
 
-The committed PDF and screenshots predate the 2026-12-09 Tests workbench UX
-pass. Their instructions remain accurate, but the card layout and crop
-coordinates shown in the guide are from the earlier stack. Regenerate the guide
-once through its documented workflow before treating those captures as current.
+The PDF and screenshots were regenerated on 2026-12-09 for the Tests workbench
+UX pass (`c0f584e`, `38cde9e`). Captures and crop boxes are measured from the
+live DOM at capture time, so the guide shows the current layout; regenerate it
+again through the same workflow after any material UI change.
 
 ## 8. Deployment
 
