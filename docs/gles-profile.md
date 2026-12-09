@@ -20,6 +20,8 @@ debug capability only where a named workload needs them.
 - No geometry shaders, no tessellation, no ASTC/ETC2, no cube-map arrays,
   no multiview, no transform feedback, no occlusion queries.
 - No desktop GL, Vulkan, or WebGPU API surface.
+- Indexed draws (element buffers) and non-triangle primitive modes (points,
+  lines, strips/fans) are deferred; M0 assembles `Mode::Triangles` only.
 - No changes to `poc/quant`, `poc/raster`, `poc/wasm`, `tools/`, `fixtures/`,
   the pinned submodules, or the accepted `PROJECT.md` records.
 
@@ -27,10 +29,10 @@ debug capability only where a named workload needs them.
 
 | Tier | Content | Browser path |
 |---|---|---|
-| M0 | ES 3.0-style 2D pipeline: VAO/VBO, instancing + divisor, 2D/array textures, sRGB, FBO + MRT, blend, stencil, scissor, snapshot | WebGL2-equivalent |
+| M0 | ES 3.0-style 2D pipeline: VAO/VBO, instancing + divisor, 2D/array textures, sRGB, FBO + MRT, blend, stencil, scissor, snapshot. MRT limit: every attachment receives the same shaded colour; per-attachment outputs are deferred | WebGL2-equivalent |
 | M1 | Measurement and admission: draw/cycle/byte counters, Checkers parity, fair render/readback timing | WebGL2-equivalent |
 | M1b | Second named workload: 2D UI composite exercising FBO, texture arrays, sRGB, blend and stencil; cached-vs-redraw measurement | WebGL2-equivalent |
-| M2 | ES 3.1 compute: workgroups, SSBO, image store, deterministic reduction workload | Native / WebGPU track |
+| M2 | ES 3.1 compute: two built-in workloads (`Convolve3x3`, `Normalize`), workgroups, SSBO read/write, image store, and a defined no-op public `barrier` | Native / WebGPU track |
 | M3 | ES 3.2 debug output: synchronous messages, groups, labels, cumulative error flag; snapshot-stable | WebGL2-equivalent subset |
 | M4 | Restricted GLSL ES 3.00 front end: lexer/parser/typechecker/IR, `create_program_from_source`, deterministic diagnostics; built-ins unchanged | WebGL2-equivalent subset |
 
@@ -46,11 +48,26 @@ poc/gles/                 new crate, `lodolite-gles`, zero external deps
   src/raster.rs           triangle raster, depth/stencil/blend/scissor
   src/texture.rs          sampling, sRGB, array layers, filtering
   src/framebuffer.rs      attachments, clear, read_pixels
-  src/compute.rs          M2 only
-  src/debug.rs            M3 only
-  tests/m0.rs             unit/integration gates
+  src/compute.rs          M2 compute dispatch and built-in workloads
+  src/debug.rs            M3 debug wrapper
+  src/glsl/               M4 lexer, parser, typed AST, IR, interpreter
+  tests/m0.rs             M0 unit/integration gates
+  tests/m1.rs             M1 measurement gates
+  tests/m1b.rs            M1b second-workload gates
+  tests/m2.rs             M2 compute gates
+  tests/m3.rs             M3 debug gates
+  tests/glsl.rs           M4 GLSL front-end gates
   tests/checkers.rs       parity with fixtures/checkers-replay.json
+  tests/spin_smoke.rs     3D spin smoke and frame/snapshot gates
+  tests/gem_spin.rs       gem spin regression gates
+  tests/common/           shared Checkers, SHA-256 and UI-scene helpers
   examples/checkers_parity.rs
+  examples/checkers_bench.rs
+  examples/ui_composite.rs
+  examples/compute_reference.rs
+  examples/spin_smoke.rs
+  examples/model_spin.rs
+  examples/gem_spin.rs
 ```
 
 The crate uses `#![no_std]` plus `extern crate alloc` (like `lodolite-quant`),
@@ -180,7 +197,8 @@ is acceptable in place of a GLSL parser; the parser is explicitly deferred.
 ## M2 acceptance
 
 - `poc/gles/src/compute.rs`: deterministic workgroup dispatch, SSBO read/write,
-  image store, barriers with defined ordering, no unordered atomics in v1.
+  image store, and a defined no-op public `barrier` (two built-in workloads;
+  no general kernel compiler). No unordered atomics in v1.
 - One real workload: image preprocessing (resize/colour conversion/normalize)
   or a 3x3 convolution, with an exact integer reference and a snapshot test.
 - Counters for workgroups, invocations, reads/writes, cycles.
@@ -191,9 +209,13 @@ is acceptable in place of a GLSL parser; the parser is explicitly deferred.
 - `poc/gles/src/debug.rs`: a `DebugContext` wrapper (the core `Context` stays
   logging-free) with synchronous messages (source, type, id, severity, message),
   groups, labels and deterministic ordering.
-- Invalid-handle, bad-enum and incomplete-framebuffer paths emit exactly one
-  message and set a cumulative `has_error`/`error_count` flag; a valid draw emits
-  none. The flag survives ring eviction and snapshot/restore.
+- Invalid-handle, unsupported-format and incomplete-framebuffer paths emit
+  exactly one message and set a cumulative `has_error`/`error_count` flag; a
+  valid draw emits none. The reachable `Error::UnsupportedFormat` and
+  `Error::IncompleteFramebuffer` diagnostics are tested. `Error::UnsupportedMode`
+  is not constructible through the public API because `Mode` has a single
+  variant (`Triangles`); that exact path remains unverified, consistent with the
+  matrix. The flag survives ring eviction and snapshot/restore.
 - A replay test that asserts the exact ordered message log before and after a
   snapshot/restore, and that malformed snapshots are rejected without panic.
 
