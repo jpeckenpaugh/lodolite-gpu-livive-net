@@ -10,7 +10,7 @@ for the Lodolite workloads and covered by at least one named test”, not as
 
 - Date: 2026-12-09
 - Commit described: `d599520` for the feature rows; the evidence-gap tests and
-  row-status updates are on `main` after `317c9fa`. The capability boot contract
+  row-status updates are in `31f90ac` (`main`). The capability boot contract
   in the Web exposure section was enforced in `75ad263` (`main`).
 - Method: statuses were derived by reading `poc/gles/src`, `poc/gles/tests` and
   the named docs at this commit. The evidence-gap tests were run with
