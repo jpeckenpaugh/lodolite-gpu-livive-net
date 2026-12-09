@@ -1,0 +1,396 @@
+{
+  "initiative": "gem-spin",
+  "stage": "B - native golden",
+  "pass": true,
+  "format": "LGSP v1",
+  "resolution": [
+    320,
+    320
+  ],
+  "frames": 50,
+  "triangles": 370,
+  "vertices": 1110,
+  "camera": {
+    "projection": "orthographic",
+    "position": [
+      2.581687,
+      1.124755,
+      4.131563
+    ],
+    "target": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "ortho_height": 2.25,
+    "yaw_deg": 32.0,
+    "pitch_deg": 13.0,
+    "distance": 5.0,
+    "convention": "right-handed look-at; +X right, +Y up, +Z toward viewer at yaw=0"
+  },
+  "animation": {
+    "frames": 50,
+    "fps": 10,
+    "duration_seconds": 5.0,
+    "spin_axis": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "angle_formula": "theta_i = 2*pi*i/50, i=0..49",
+    "rotation": "right-handed rotation about +Y before the camera view"
+  },
+  "inputs": {
+    "bin": {
+      "path": "fixtures/gem-spin/gem_spin.bin",
+      "sha256": "0790fca3d14f9d23819990c141699b20c54a3dc7045b429aa3c18911f1ef655a",
+      "size_bytes": 19280
+    },
+    "source": {
+      "name": "Lodalite_Stone_gold_and_blue.glb",
+      "sha256": "a18f2607875baf6601ea89614e1c848517fa67e438265d7f746e20a8f0bc6251",
+      "size_bytes": 56769424,
+      "note": "source GLB is not committed and was not re-read"
+    }
+  },
+  "outputs": {
+    "frames_dir": "fixtures/gem-spin/frames",
+    "manifest": "fixtures/gem-spin/gem_spin.json",
+    "report": "reports/gem-spin.json"
+  },
+  "sequence_rgba_sha256": "807339c9c00af0f7754bcc5998817d7f4dab002a3f7aae20867552d1446baa57",
+  "frame_hashes": [
+    {
+      "index": 0,
+      "angle_deg": 0.0,
+      "raw_sha256": "321c39345593526421aa0a870d1f4a5da642cd8d637c0cd6f0928cbe8a8a67de",
+      "png_sha256": "9078b8dbd1bf731f3754b64f5e8f7ce34818c672be77ca42e0b31f99f71e8df6"
+    },
+    {
+      "index": 1,
+      "angle_deg": 7.2,
+      "raw_sha256": "83901b173a52c941c294705faf3025292e1e32990a9e9146166134f86f9e7371",
+      "png_sha256": "36bc043610e082fe738aab86aade2ca2dd9bd69737c2ec828826605ad49ce9e9"
+    },
+    {
+      "index": 2,
+      "angle_deg": 14.4,
+      "raw_sha256": "c46d7716b8d195b24856b3f61a54a6f288b69b93a50da0561cf4be2737253946",
+      "png_sha256": "d57be5293c033cfc682b7c490297e7d0749e9f539650968318f2f6301b692889"
+    },
+    {
+      "index": 3,
+      "angle_deg": 21.6,
+      "raw_sha256": "186a4db7fbde8ddd3e8bea78d18b935bfe126a9522c3518e79cc08a0305c35f9",
+      "png_sha256": "0dc3ce54f1a69454b7e2376daa50f3f0deb4e429a3d70c8a99d3836c6a2fc1d1"
+    },
+    {
+      "index": 4,
+      "angle_deg": 28.8,
+      "raw_sha256": "7c3024499a252f860aa3e7a6c4cdb4888516cfc6df0b955e67769e3ccad3f07f",
+      "png_sha256": "1c9f64c9740be52f46bc34f8f42fc3d9f8ea40b0cddb1fd0fae8ffc58edd1849"
+    },
+    {
+      "index": 5,
+      "angle_deg": 36.0,
+      "raw_sha256": "c3fe30cfcc959f9e4ae858a852eb1cf473ab5e469fc63fc367a87f991f9bd76f",
+      "png_sha256": "f88f461311c859b707fb34504f4550158be845a65523f7798d5d6c8b54afad78"
+    },
+    {
+      "index": 6,
+      "angle_deg": 43.2,
+      "raw_sha256": "6cca9ae07b0b161540e27af16ab2fe8573e361ae251721a96f8f7e3b614de52a",
+      "png_sha256": "aacdf6196e5c84c98e54d5fc3e501853bfffc934f28cd84774c92b48b5bee39a"
+    },
+    {
+      "index": 7,
+      "angle_deg": 50.4,
+      "raw_sha256": "0e3fe5a454719a39dc18f0e395959b9bf958c48add4d121a169b683f6ee6ef0a",
+      "png_sha256": "c9096ff1d2a94cf3d2f3baac4190ab77522ac245896da019b1996d26ebe57e5b"
+    },
+    {
+      "index": 8,
+      "angle_deg": 57.6,
+      "raw_sha256": "7ffab6b020bafde852c7c8aea50c9e4131b0f6631a38908910eb6f0236bdae13",
+      "png_sha256": "05b48f4970fb577cc350101cf221e2d39fec7b09ad5db56a9d50538544bff9a9"
+    },
+    {
+      "index": 9,
+      "angle_deg": 64.8,
+      "raw_sha256": "58fcc35384282f809a1dfaccd65c0ab0c30660d4ee56281650d9d607bbb0d5d2",
+      "png_sha256": "3c741ec32c91590ffd6bdad8948d5311d09bae4177a0c21c925e515ee7519e40"
+    },
+    {
+      "index": 10,
+      "angle_deg": 72.0,
+      "raw_sha256": "0333ccddaa75b4f3373e4eb2b41a8c78339cbc1ae3187a592f3d5bd769a33528",
+      "png_sha256": "0bea256c13ca5ab012d4113fbeb237afe85e9f9d3c74675338640d593f35d443"
+    },
+    {
+      "index": 11,
+      "angle_deg": 79.2,
+      "raw_sha256": "5306aba0d0f03784b0870dc74eab446e5ad3fe75255217e5449790bf971861ab",
+      "png_sha256": "14a7dccfcfd57e51b1fb59f04c70852cc1b29ce0dd7b3df09bed9d097f6ef1b1"
+    },
+    {
+      "index": 12,
+      "angle_deg": 86.4,
+      "raw_sha256": "86c801576025c4f711357115e669e3553b79d9077fe9ef47c0a85364b69952d7",
+      "png_sha256": "fba7cef71653f72da01b46b1c10c64ddcb078c643d04d8a8c4ea87b22dd027fb"
+    },
+    {
+      "index": 13,
+      "angle_deg": 93.6,
+      "raw_sha256": "f835c536f006dca55774174602516f027445af40542a1679e2bd99e3de2219fa",
+      "png_sha256": "e4ff041ae15ea65c6812f3d60e87780fbb7fa689513347c5e26d23b994b06306"
+    },
+    {
+      "index": 14,
+      "angle_deg": 100.8,
+      "raw_sha256": "9d8aa695866521da7e1ed049c753884f10e71ea9b248f20e6bdc6bb056cf23d0",
+      "png_sha256": "04d3657309e85347f9117d8f2713a671c8708248bb713fe021e54348ff37dbac"
+    },
+    {
+      "index": 15,
+      "angle_deg": 108.0,
+      "raw_sha256": "e9e6b25fa60b6135936ae5e19ffa4da37f1d60ac3e7986d47ef68f2955e78e66",
+      "png_sha256": "74a3ee8841316b6e508a1f586020de10d328f25db8d9f2dde7bfbc7d5b692ed1"
+    },
+    {
+      "index": 16,
+      "angle_deg": 115.2,
+      "raw_sha256": "cca97c2ce42844df25343e98f3a2ac45b65b05e720b68598209a8c19dad04519",
+      "png_sha256": "6204da974270b692a8641966c4804b8abd3e5c997f3a1e08dc12afade6369750"
+    },
+    {
+      "index": 17,
+      "angle_deg": 122.4,
+      "raw_sha256": "38392c02167b5bea644ff3bb5ccbf7e9629ef645029d03c67f4b5051d1e48731",
+      "png_sha256": "ef7a50c255c56a5e6e060e1cc18f4c8d845b5b68cfdfa6bbd3a15cd6510a36d6"
+    },
+    {
+      "index": 18,
+      "angle_deg": 129.6,
+      "raw_sha256": "9842008b93de2cd77330883fcb05c1f3ed138dccb2a18f5fd2907d05df36eeed",
+      "png_sha256": "cb14cf00a530f4ae4e3a19fbd2b7e979ce759db41cfaefd4c0f9111375f53b28"
+    },
+    {
+      "index": 19,
+      "angle_deg": 136.8,
+      "raw_sha256": "26ca651980ffd673d0d14e00e2ac4be4343eff11376b26060dadd46ed38e71a8",
+      "png_sha256": "d0ca4c55dea2152ce28dd35b3c7c18212f9841127ed5491949a37e27046f789e"
+    },
+    {
+      "index": 20,
+      "angle_deg": 144.0,
+      "raw_sha256": "b6da0f8116233175bb283ec7eb63b602d89bbc823b3e0487446af73d45d09a3d",
+      "png_sha256": "7fadb904950945bbc600228c28d1ecbf45fd4ef8401a0a721d12ae30dada95ef"
+    },
+    {
+      "index": 21,
+      "angle_deg": 151.2,
+      "raw_sha256": "bfdba2976e9e0d51334ba6342e11469c3091ec581589d608dae08d01f199ac4f",
+      "png_sha256": "a95c3864530eb5686314e4897961e2dc642929b2f349082a571467f32580dcbc"
+    },
+    {
+      "index": 22,
+      "angle_deg": 158.4,
+      "raw_sha256": "1cbe36114934a0b7c38de5960149785a163f7350fbf73ecb4b8fcea7283151ff",
+      "png_sha256": "ad7abbb9a29fac806f6beb1ba78b959dc705f75ef3a47a64275e6792eed40a5d"
+    },
+    {
+      "index": 23,
+      "angle_deg": 165.6,
+      "raw_sha256": "56a8f4590ab84fa8188670a49a012f9b8ff2e6b38be7e43b50b44623c2304081",
+      "png_sha256": "4b4e91f9032936bc64d8b0416a7a44b651844299bece485d6a878c7bea226c8e"
+    },
+    {
+      "index": 24,
+      "angle_deg": 172.8,
+      "raw_sha256": "2c967bc7fbf552ea688a523e455eb9fc97ca69fc174173a7a22a0b798d2dee1d",
+      "png_sha256": "77b628e09bb08422165b833e198f26d66e59e83638e0118dbc102f5542f503e8"
+    },
+    {
+      "index": 25,
+      "angle_deg": 180.0,
+      "raw_sha256": "81bef2754d1f451c1a5244e6742c4efe6b81f7d4c11fb506ab0f70fa378a7cab",
+      "png_sha256": "60b2bf3b816927f19144c7c490741a9d9015221e9c1669f552b37d1763d09640"
+    },
+    {
+      "index": 26,
+      "angle_deg": 187.2,
+      "raw_sha256": "56591179f2bf62f4baf4786aafb5cf93eb4881974eed15d1f11042248fdd39d4",
+      "png_sha256": "82af63fe62c79a49b26b1e73a336f607393aa8c22e0f3af9d8f0ccc42a89e0f8"
+    },
+    {
+      "index": 27,
+      "angle_deg": 194.4,
+      "raw_sha256": "a44ae81a3e1b66e21a5a79cc11aeb19acccbe5692832a8daa1564d0af217d6d3",
+      "png_sha256": "450bd6477c7caf0aba2a9b40b090ba6df9cfc276389bc2099de04e09287e2eb2"
+    },
+    {
+      "index": 28,
+      "angle_deg": 201.6,
+      "raw_sha256": "3442c5a6a7f554fc94c871d3f8dcf5232b262983e11b4a4e33190e6c91e22142",
+      "png_sha256": "cfa0f38b59a260d773cf5364104f4dfaa5ed35005d3aa68fc10f21a4d7393c4d"
+    },
+    {
+      "index": 29,
+      "angle_deg": 208.8,
+      "raw_sha256": "8d863bf5394ccf0ca6de815d389ec9a8c1c8c652eb9d1210362b83a1cbf7ffb1",
+      "png_sha256": "09088faeeb6c4d53be218218461d80919a282fd6ddee1e0b2867cfb1c2bfcb18"
+    },
+    {
+      "index": 30,
+      "angle_deg": 216.0,
+      "raw_sha256": "3b6b44511de4a414ab36f4173e09438c58079a0432058d5f507a80890e730cb9",
+      "png_sha256": "d2983e4c05e77b5c56aaa880104075d439d39ce57c36decba6b2523164c428f1"
+    },
+    {
+      "index": 31,
+      "angle_deg": 223.2,
+      "raw_sha256": "8541c7593c7932e1ef2721236a655dcf36cc9390c187a59410f436ab2b5ea4dd",
+      "png_sha256": "3649075f3929f869b114ccd47bcd44a8d11f49f06f224524a71ed8a827b44407"
+    },
+    {
+      "index": 32,
+      "angle_deg": 230.4,
+      "raw_sha256": "667159463dc626364a9b0ae7f96e12fbb42fc418f78f1d1435b2a7740fe5c174",
+      "png_sha256": "e2cc32c6c11d6dc8e4f67ebd1c9b180f786fb8c55ca04dd18d69dd60abbce067"
+    },
+    {
+      "index": 33,
+      "angle_deg": 237.6,
+      "raw_sha256": "dff63ad73e424ddc7a4d0aa8a2ffe9b67f453c5fcda672bf2d55ff0365d98df0",
+      "png_sha256": "2b6923eadde14bee860fbbef05497972733d2d4783ddb99cadee2251f7233084"
+    },
+    {
+      "index": 34,
+      "angle_deg": 244.8,
+      "raw_sha256": "24b35a7ebf2fd641e0dc6c1d618e740d99962dc5ab071a43f1fc0e94be94ed88",
+      "png_sha256": "da6a4caef0edb6028288d787bdab83ddc4aa7ae79f92ee0f97982153fa37f9df"
+    },
+    {
+      "index": 35,
+      "angle_deg": 252.0,
+      "raw_sha256": "f23142468aca1362704ff3db972f22fb83bce73fd93c86e3dc05715e96fbb477",
+      "png_sha256": "8b62b02543de0eda1fafc23d982644659e93ce72539a3a74128dfa6646df2dad"
+    },
+    {
+      "index": 36,
+      "angle_deg": 259.2,
+      "raw_sha256": "68b450c73f23e6df33288aecb475c66f9ab3854b88d58187e6b5bf2e70db4fb7",
+      "png_sha256": "d2c609353276d5c37dcd5926e030c853cd0191fe88d0fe7dccfcc201fadab626"
+    },
+    {
+      "index": 37,
+      "angle_deg": 266.4,
+      "raw_sha256": "bd62bfa9bd9b9c4f5fec0c4a35d973f2285b3ccab8d82957c37abdef660cada7",
+      "png_sha256": "2e3f1ae6c4ac8411b312a12ee734cfb481a5971ff8a24def112ded1adb19fc2f"
+    },
+    {
+      "index": 38,
+      "angle_deg": 273.6,
+      "raw_sha256": "b01fab285dad592e9359d3bec74189bfd187155f68f3a7453ab17ec7c8454430",
+      "png_sha256": "b4bf84d298cd680d3159a2c2077f4f1cec8e2c27b146363017a79671b2910dec"
+    },
+    {
+      "index": 39,
+      "angle_deg": 280.8,
+      "raw_sha256": "4ba9a66784450a44e0281719a4efc0d04b7c40eb24babdfd1785ed1004158cf8",
+      "png_sha256": "18dd3dd8380cd36e444dbbe97bf708569175e029553e330a72ad568630dd115d"
+    },
+    {
+      "index": 40,
+      "angle_deg": 288.0,
+      "raw_sha256": "0d2d959c44b5a059b5696e4cee6ad20dd8f6bf3b6c526ada03a693dfa4308ac3",
+      "png_sha256": "65312810abc989a7e1587aa7b6f6b26417e12c9994f6d2aca29d8633c2e02f7c"
+    },
+    {
+      "index": 41,
+      "angle_deg": 295.2,
+      "raw_sha256": "03b829828b9d8ed59bc7468608d24ee60c37f9f56b2a5e7c1d5c76bfd7b29b1f",
+      "png_sha256": "6f5806bade8e336be71e9e8fd9b1c30a33600f743344e7dbbdd866f763effee0"
+    },
+    {
+      "index": 42,
+      "angle_deg": 302.4,
+      "raw_sha256": "5ad0adc7ed3cb1c5db34db294771320be91ccc27fc85ae85c1c03049d0053f81",
+      "png_sha256": "3b4aa9d893e4fd502268f0a49ddec8991dd7f7e779d9b240642bfd54320dd978"
+    },
+    {
+      "index": 43,
+      "angle_deg": 309.6,
+      "raw_sha256": "933c57d66d4bedf38fb0d83bbcc518011fa98bfafbbd2c0cef67afdf2fd6bb65",
+      "png_sha256": "e09d5267ec25d298c96412ba2b74d1f60dd3a31d8401720ed3acd7e451535714"
+    },
+    {
+      "index": 44,
+      "angle_deg": 316.8,
+      "raw_sha256": "5323c19cc7defdffdc6dfeade31a32935a158e6ad3c131540bb979b815025412",
+      "png_sha256": "34202490ad88cffa05f031bd655e7955c500c7d216016a6dbfde1c7d8a8fdbc7"
+    },
+    {
+      "index": 45,
+      "angle_deg": 324.0,
+      "raw_sha256": "1cc39fe53a4c4cf11a55c8572c28997169518d2ad2556c5d4e71095a73017ae0",
+      "png_sha256": "625f392e27574cfbc252bf158b9477271111e89ad381cac2d335f2b36093a3de"
+    },
+    {
+      "index": 46,
+      "angle_deg": 331.2,
+      "raw_sha256": "1a789348fe4060e2c8b76a39bf248350033719630ea2d8876dfa2c7fec67ad31",
+      "png_sha256": "e6841d2961a148246e79b1195caa4e6330a06673ae307e28e42222b7a0d39feb"
+    },
+    {
+      "index": 47,
+      "angle_deg": 338.4,
+      "raw_sha256": "86f9fc333906928bc7370b0a6f3a6afa2c2620c5047c69c1b9866d3f9787b0a6",
+      "png_sha256": "65c480b685d6ca71c07a108517a7aa716b74bf68f9bd23701acb0c27c19146e6"
+    },
+    {
+      "index": 48,
+      "angle_deg": 345.6,
+      "raw_sha256": "89efeecd5227ec9ddcf827d14414cfc7a17795948416377594e6fc6af30141d8",
+      "png_sha256": "36b71c1e1106ecd9e59488e4606dabfb757618e62daffd066e26ac9653cb4081"
+    },
+    {
+      "index": 49,
+      "angle_deg": 352.8,
+      "raw_sha256": "297935aabcb203535ba725a4970ddb1332cebae84500e35558947d3e2a15c1d7",
+      "png_sha256": "6dbc8cbc5e001c3a7272137678a9f07f1c8573bc956c230451c63773310724b0"
+    }
+  ],
+  "checks": {
+    "snapshot_restore_frame_25_to_26": "self-test PASS frame25 0b9ae7a0f954e1a1 frame26 428e4133e65706a2 restored-identical",
+    "determinism": {
+      "runs": 2,
+      "byte_identical": true,
+      "first_difference": null
+    },
+    "manifest_check": "run python3 tools/gem_spin_frames.py --check"
+  },
+  "toolchain": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "python": "3.9.6",
+    "pillow": "11.3.0",
+    "platform": "macOS-27.0.1-arm64-arm-64bit"
+  },
+  "timings": {
+    "note": "host wall-clock, measured outside the deterministic frame loop",
+    "render_wall_ms": 1343.024,
+    "convert_wall_ms": 397.064
+  },
+  "commands": {
+    "render": "cargo run -q -p lodolite-gles --locked --offline --example gem_spin -- --bin fixtures/gem-spin/gem_spin.bin --out /tmp/gem-spin/raw",
+    "self_test": "cargo run -q -p lodolite-gles --locked --offline --example gem_spin -- --bin fixtures/gem-spin/gem_spin.bin --self-test",
+    "generate": "python3 tools/gem_spin_frames.py --render --determinism",
+    "check": "python3 tools/gem_spin_frames.py --check"
+  }
+}
