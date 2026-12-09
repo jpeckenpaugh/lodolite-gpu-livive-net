@@ -149,7 +149,9 @@ measured no horizontal overflow at any of the three viewports. Screenshots,
 Recorded follow-up: the committed Quickstart PDF and screenshots still show the
 previous stacked layout. Their instructions remain accurate, but the captures
 and `web/quickstart.sh` crop coordinates need one owner-approved regeneration
-before they are treated as current. Not deployed at the time of this record.
+before they are treated as current. Deployed from `dfe5d2c`: hosted run
+`48262554087` passed and the live `index.html`, `web/panel.js` and
+`web/panel.css` match the commit byte for byte.
 
 ## Model Spin (3D)
 
