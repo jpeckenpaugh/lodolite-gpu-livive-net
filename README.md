@@ -9,3 +9,4 @@ and machine learning workloads easier to model, inspect, and compare.
 - **Quickstart (4-page PDF):** [`web/quickstart.pdf`](web/quickstart.pdf)
 - **GLES profile:** [`docs/gles-profile.md`](docs/gles-profile.md)
 - **Web panel plan:** [`docs/WEB_PANEL.md`](docs/WEB_PANEL.md)
+- **3D model spin plan (proposal):** [`docs/MODEL_SPIN.md`](docs/MODEL_SPIN.md)
