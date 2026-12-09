@@ -242,8 +242,8 @@ byte-identical re-store. The digest/kind fix commits are `b986df3`, `0a00abf`,
 
 Residual: the drill's expected-hash lookup keys on test id `snapshot`. An
 alternate id with `kind: "snapshot"` passes the capability contract but will not
-run the drill until that lookup is generalized. Not deployed at the time of this
-record.
+run the drill until that lookup is generalized. Deployed from `ee3b9d5`; hosted
+run `48412467855` passed and the live wasm matches the manifest digest.
 
 ## Model Spin (3D)
 
