@@ -78,3 +78,28 @@ The OpenGL ES initiative is implemented on branch `feature/gles-profile` as the 
 | M4 | Accepted by PM after independent review and rework. GLSL owner. | `src/glsl/`, `src/program.rs`, `src/pipeline.rs`, `src/lib.rs`, `tests/glsl.rs`, `docs/gles-glsl.md` | 13 tests: typed-local zero init, swizzle range diagnostics, deterministic compile errors, solid/textured/discard parity (bit-exact varying path; documented <=1 LSB for direct uniform reads), uniforms, snapshot/restore, and a full Checkers port matching all three fixture hashes. 52 GLES tests total. | Vertical slice only: no loops, arrays, user functions, `&&`/`||`, or performance claim. |
 
 From the workspace root, the acceptance gate is `cargo test --workspace --locked --offline` (52 GLES tests plus the existing 7 quant/raster tests), `cargo clippy -p lodolite-gles --all-targets -- -D warnings`, and the four examples `checkers_parity`, `checkers_bench`, `ui_composite` and `compute_reference`. The [M1 report](reports/gles-m1.json) and [M1b report](reports/gles-m1b.json) record the command, toolchain, host, fixture digests, hashes, counters and feature admission. Recorded caveats: the `no_std` sRGB transfer uses a local approximation with a +/-1 tolerance at 8-bit boundaries; compute state uses a reserved internal buffer; the debug tier is a wrapper; and GLES render time is slower than the fixed 2D path.
+
+## GPU web panel (V1)
+
+The first device-first web panel is implemented on `main` for
+<https://lodolite-gpu.livive.net/>. The UX and interface contract are recorded
+in [`docs/WEB_PANEL.md`](docs/WEB_PANEL.md).
+
+| Surface | Owner | Paths | Evidence |
+|---|---|---|---|
+| Wasm bridge | bridge owner | `web/wasm/`, `web/build.sh`, `web/lodolite_gpu_web.wasm` | 31,024-byte wasm, 131 smoke assertions, reference `0x09bf7db223e17525`, all three Checkers hashes, `web/build.sh --check` reproduces the artifact |
+| Frontend | frontend owner | `index.html`, `web/panel.css`, `web/panel.js`, `.nojekyll` | white boot + four checks, Device, visual test cards, Overdraw/Traffic/Velocity/Parity instruments, Quickstart and About; desktop and 390 px |
+| Quickstart | PDF owner | `web/quickstart.pdf`, `web/quickstart.html`, `web/screenshots/`, `web/quickstart.sh` | exactly 4 pages, six embedded screenshots, readable text, embedded in the Quickstart tab |
+
+The JS hypervisor validates `web/manifest.json`, instantiates the committed wasm,
+cross-checks the ABI and exports, runs the 128×128 reference frame, and only then
+reveals the panel. It renders test cards from the manifest and reads hashes,
+frames and `f64[8]` counters from the wasm bridge. Host wall time is measured
+only in JavaScript; simulated cycles stay in the virtual domain.
+
+Acceptance: `node web/wasm/smoke.mjs`; `sh web/build.sh --check`; headless boot
+and both tests; `pdfinfo web/quickstart.pdf` reports 4 pages; no console errors
+and no external requests. The independent reviewer accepted the local panel on
+2026-12-08 after checking wasm reproduction, both test hashes, desktop and
+390 px layouts, the Quickstart PDF, recovery paths, CSP/network scope, and the
+absence of fake data. The live URL is verified after deployment.

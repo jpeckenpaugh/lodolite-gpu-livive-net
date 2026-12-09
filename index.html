@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Static panel: own scripts, own wasm, no external origins, no telemetry. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Lodolite GPU — a deterministic virtual GPU appliance control panel.">
+<title>Lodolite GPU</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 27 12 16 29 5 12Z' fill='%230a84ff'/%3E%3Cpath d='M16 3 20 12 16 29 12 12Z' fill='%23ffffff' opacity='.35'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="web/panel.css">
+</head>
+<body>
+
+<noscript>
+  <div class="noscript">
+    <h1>Lodolite GPU</h1>
+    <p>This device panel boots a WebAssembly GPU and needs JavaScript enabled.</p>
+  </div>
+</noscript>
+
+<!-- ── Boot ─────────────────────────────────────────────────────────────── -->
+<div class="boot" id="boot">
+  <div class="boot-stage" id="bootStage">
+    <div class="boot-mark" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="34" height="34">
+        <path d="M24 4 41 17 24 44 7 17Z" fill="none" stroke="#0a84ff" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M24 4 30 17 24 44 18 17Z" fill="#0a84ff" opacity=".32"/>
+        <path d="M7 17h34" stroke="#0a84ff" stroke-width="2.4" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <p class="boot-title">Lodolite GPU</p>
+    <ol class="boot-checks" id="bootChecks">
+      <li data-check="manifest"><span class="check-dot"></span><span class="check-label">Fetch manifest</span><span class="check-state">Waiting</span></li>
+      <li data-check="wasm"><span class="check-dot"></span><span class="check-label">Instantiate wasm</span><span class="check-state">Waiting</span></li>
+      <li data-check="abi"><span class="check-dot"></span><span class="check-label">Verify ABI and exports</span><span class="check-state">Waiting</span></li>
+      <li data-check="reference"><span class="check-dot"></span><span class="check-label">Reference frame hash</span><span class="check-state">Waiting</span></li>
+    </ol>
+    <div class="boot-progress" role="progressbar" aria-label="Boot progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <span id="bootBar"></span>
+    </div>
+    <p class="boot-note" id="bootNote" aria-live="polite">Starting device…</p>
+  </div>
+
+  <div class="recovery" id="recovery" hidden>
+    <div class="recovery-card" role="alert">
+      <div class="recovery-badge" aria-hidden="true">!</div>
+      <h1>Device did not start</h1>
+      <p class="recovery-lead" id="rcLead">A boot check failed.</p>
+      <div class="recovery-check">
+        <span id="rcCheck">—</span>
+        <code id="rcCode" class="code-chip">—</code>
+      </div>
+      <dl class="kv">
+        <div><dt>Expected</dt><dd class="mono" id="rcExpected">—</dd></div>
+        <div><dt>Observed</dt><dd class="mono" id="rcObserved">—</dd></div>
+      </dl>
+      <div class="recovery-actions">
+        <button class="btn primary" id="rcCopy" type="button">Copy diagnostics</button>
+        <button class="btn" id="rcRetry" type="button">Reload</button>
+      </div>
+      <details class="detail">
+        <summary>Raw detail</summary>
+        <pre id="rcDetail">—</pre>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- ── Panel ────────────────────────────────────────────────────────────── -->
+<div class="app" id="app" hidden>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <aside class="rail" aria-label="Lodolite GPU navigation">
+    <div class="rail-brand">
+      <svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+        <path d="M24 4 41 17 24 44 7 17Z" fill="none" stroke="#0a84ff" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M24 4 30 17 24 44 18 17Z" fill="#0a84ff" opacity=".32"/>
+        <path d="M7 17h34" stroke="#0a84ff" stroke-width="2.6"/>
+      </svg>
+      <span class="rail-name">Lodolite GPU</span>
+    </div>
+    <nav class="nav" aria-label="Sections">
+      <button type="button" class="nav-btn" data-screen="device" aria-current="page">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 18v2h8v-2M8 4v2h8V4" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>
+        <span>Device</span>
+      </button>
+      <button type="button" class="nav-btn" data-screen="tests">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 4h14v16H5z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8 12 2.5 2.5L16 9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Tests</span>
+      </button>
+      <button type="button" class="nav-btn" data-screen="quickstart">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 4h9l5 5v11H5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 4v5h5M8 13h8M8 16h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span>Quickstart</span>
+      </button>
+      <button type="button" class="nav-btn" data-screen="about">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.2" fill="currentColor"/></svg>
+        <span>About</span>
+      </button>
+    </nav>
+    <p class="rail-foot mono" id="railFoot">v—</p>
+  </aside>
+
+  <main class="pane" id="main" tabindex="-1">
+    <!-- Device -->
+    <section class="screen" id="screen-device" data-screen="device" aria-labelledby="deviceTitle">
+      <header class="title-block">
+        <span class="status-pill" id="statusPill"><span class="status-dot" aria-hidden="true"></span><span id="statusText">Device ready</span></span>
+        <h1 id="deviceTitle">Lodolite GPU</h1>
+        <p class="lead">A deterministic virtual GPU. Booted, verified and ready on this device.</p>
+      </header>
+
+      <section class="group" aria-labelledby="deviceGroupTitle">
+        <h2 class="group-title" id="deviceGroupTitle">Device</h2>
+        <div class="card">
+          <div class="row"><span class="row-label">Build</span><span class="row-value mono" id="devBuild">—</span></div>
+          <div class="row"><span class="row-label">UI / hypervisor</span><span class="row-value mono" id="devUi">—</span></div>
+          <div class="row"><span class="row-label">ABI</span><span class="row-value mono" id="devAbi">—</span></div>
+          <div class="row"><span class="row-label">Renderer</span><span class="row-value mono" id="devRenderer">—</span></div>
+          <div class="row"><span class="row-label">Wasm SHA-256</span><span class="row-value mono truncate" id="devSha">—</span></div>
+          <div class="row"><span class="row-label">Health</span><span class="row-value" id="devHealth">—</span></div>
+          <div class="row"><span class="row-label">Limits</span><span class="row-value mono" id="devLimits">—</span></div>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="actionsGroupTitle">
+        <h2 class="group-title" id="actionsGroupTitle">Actions</h2>
+        <div class="card action-card">
+          <button class="btn primary wide" type="button" data-action="run-reference">Run reference frame</button>
+          <button class="btn wide" type="button" data-action="run-checkers">Run Checkers parity</button>
+          <button class="btn wide" type="button" data-action="open-quickstart">Open Quickstart</button>
+          <div class="link-row" aria-label="Source repositories">
+            <a id="linkGpu" href="#" rel="noopener">GPU source</a>
+            <a id="linkNpu" href="#" rel="noopener">NPU source</a>
+            <a id="linkAppliance" href="#" rel="noopener">Appliance</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="configGroupTitle">
+        <h2 class="group-title" id="configGroupTitle">Configuration</h2>
+        <div class="card">
+          <div class="row">
+            <span class="row-label">Preview scale<span class="row-sub">Test card image size</span></span>
+            <div class="segmented small" role="radiogroup" aria-label="Preview scale">
+              <button type="button" role="radio" aria-checked="false" data-scale="2">2×</button>
+              <button type="button" role="radio" aria-checked="false" data-scale="3">3×</button>
+              <button type="button" role="radio" aria-checked="false" data-scale="4">4×</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="row-label">Show instruments<span class="row-sub">Overdraw, traffic, velocity, parity</span></span>
+            <label class="switch">
+              <input type="checkbox" id="instrumentsToggle" checked>
+              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+              <span class="sr-only">Show instruments</span>
+            </label>
+          </div>
+          <div class="row">
+            <span class="row-label">Run all tests<span class="row-sub">Sequential, one device session</span></span>
+            <button class="btn compact" type="button" id="runAll">Run all</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- Tests -->
+    <section class="screen" id="screen-tests" data-screen="tests" aria-labelledby="testsTitle" hidden>
+      <header class="title-block">
+        <h1 id="testsTitle">Tests</h1>
+        <p class="lead">Visual workloads executed by the wasm GPU. Hashes are compared against the manifest fixtures.</p>
+      </header>
+      <section class="group" aria-labelledby="testsGroupTitle">
+        <h2 class="group-title" id="testsGroupTitle">Workloads</h2>
+        <div class="test-list" id="testList"></div>
+      </section>
+      <p class="live-status" id="runStatus" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- Quickstart -->
+    <section class="screen" id="screen-quickstart" data-screen="quickstart" aria-labelledby="quickstartTitle" hidden>
+      <header class="title-block">
+        <h1 id="quickstartTitle">Quickstart</h1>
+        <p class="lead">A short guide to booting the device, reading the tests and interpreting the instruments.</p>
+      </header>
+      <section class="group" aria-labelledby="pdfGroupTitle">
+        <h2 class="group-title" id="pdfGroupTitle">Guide</h2>
+        <div class="card">
+          <div class="qs-fallback" id="qsFallback">
+            <strong>Quickstart is being generated.</strong>
+            <p>The guide is not published on this build yet. The panel, tests and About sheet below are fully usable in the meantime.</p>
+          </div>
+          <div class="qs-embed" id="qsEmbed" hidden>
+            <iframe id="qsFrame" title="Lodolite GPU quickstart PDF" loading="lazy"></iframe>
+          </div>
+          <div class="row">
+            <span class="row-label">Quickstart PDF<span class="row-sub" id="qsSub">Unavailable on this build</span></span>
+            <a class="btn compact" id="qsDownload" href="web/quickstart.pdf" download aria-disabled="true">Download</a>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- About -->
+    <section class="screen" id="screen-about" data-screen="about" aria-labelledby="aboutTitle" hidden>
+      <header class="title-block">
+        <h1 id="aboutTitle">About</h1>
+        <p class="lead">Provenance for the UI, hypervisor and wasm renderer running on this page.</p>
+      </header>
+
+      <section class="group" aria-labelledby="versionsTitle">
+        <h2 class="group-title" id="versionsTitle">Versions</h2>
+        <div class="card">
+          <div class="row"><span class="row-label">UI / hypervisor</span><span class="row-value mono" id="aboutUi">—</span></div>
+          <div class="row"><span class="row-label">Build</span><span class="row-value mono" id="aboutBuild">—</span></div>
+          <div class="row"><span class="row-label">ABI</span><span class="row-value mono" id="aboutAbi">—</span></div>
+          <div class="row"><span class="row-label">Renderer commit</span><span class="row-value mono" id="aboutRenderer">—</span></div>
+          <div class="row"><span class="row-label">Wasm SHA-256</span><span class="row-value mono truncate wrap" id="aboutSha">—</span></div>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="toolchainTitle">
+        <h2 class="group-title" id="toolchainTitle">Toolchain</h2>
+        <div class="card">
+          <div class="row"><span class="row-label">rustc</span><span class="row-value mono" id="aboutRustc">—</span></div>
+          <div class="row"><span class="row-label">cargo</span><span class="row-value mono" id="aboutCargo">—</span></div>
+          <div class="row"><span class="row-label">wasm-opt</span><span class="row-value mono" id="aboutWasmOpt">—</span></div>
+          <div class="row"><span class="row-label">Built</span><span class="row-value mono" id="aboutBuiltAt">—</span></div>
+        </div>
+        <div class="chain" aria-label="Build chain">
+          <span>Rust</span><i aria-hidden="true">→</i>
+          <span>wasm32</span><i aria-hidden="true">→</i>
+          <span>wasm-opt</span><i aria-hidden="true">→</i>
+          <span>bridge</span><i aria-hidden="true">→</i>
+          <span>hypervisor</span><i aria-hidden="true">→</i>
+          <span>UI</span>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="sourcesTitle">
+        <h2 class="group-title" id="sourcesTitle">Sources</h2>
+        <div class="card">
+          <a class="row link-row-item" id="aboutGpu" href="#" rel="noopener"><span class="row-label">GPU<span class="row-sub" id="aboutGpuHost">—</span></span><span class="chev" aria-hidden="true">›</span></a>
+          <a class="row link-row-item" id="aboutNpu" href="#" rel="noopener"><span class="row-label">NPU<span class="row-sub" id="aboutNpuHost">—</span></span><span class="chev" aria-hidden="true">›</span></a>
+          <a class="row link-row-item" id="aboutAppliance" href="#" rel="noopener"><span class="row-label">arm-rs appliance<span class="row-sub" id="aboutApplianceHost">—</span></span><span class="chev" aria-hidden="true">›</span></a>
+        </div>
+        <p class="footnote">All checks run locally in this browser. No telemetry or external requests.</p>
+      </section>
+    </section>
+  </main>
+
+  <!-- Desktop instruments rail / mobile flight strip -->
+  <aside class="instruments" id="instruments" aria-label="Instruments">
+    <div class="instr-head">
+      <h2>Instruments</h2>
+      <span class="instr-live" id="instrLive">Idle</span>
+    </div>
+    <div class="gauge-grid" id="railGauges"></div>
+    <div class="counter-card">
+      <h3 class="counter-title">Counters</h3>
+      <dl class="counters" id="railCounters"></dl>
+    </div>
+    <p class="instr-foot" id="instrFoot">Run a test to populate counters.</p>
+  </aside>
+
+  <div class="flight" id="flight">
+    <button class="flight-bar" type="button" id="flightToggle" aria-expanded="false" aria-controls="flightBody">
+      <span class="flight-summary" id="flightSummary">No run yet</span>
+      <span class="flight-chev" aria-hidden="true">⌃</span>
+    </button>
+    <div class="flight-body" id="flightBody" hidden>
+      <div class="gauge-grid" id="flightGauges"></div>
+      <div class="counter-card">
+        <h3 class="counter-title">Counters</h3>
+        <dl class="counters" id="flightCounters"></dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="web/panel.js" defer></script>
+</body>
+</html>

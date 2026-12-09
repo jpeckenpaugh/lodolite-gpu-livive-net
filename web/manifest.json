@@ -1,0 +1,55 @@
+{
+  "schema": "lodolite.gpu.harness/1",
+  "ui": { "minVersion": "1.0.0" },
+  "build": {
+    "id": "wasm-20261209-014941",
+    "renderer": "cad3580",
+    "wasmSha256": "cdcb35c05d7948b20653722d9a0e424f11d6e7786c6cfdcaa5cd789b4426b1e1",
+    "builtAt": "2026-12-09T01:49:41Z",
+    "toolchain": {
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "wasmOpt": "wasm-opt version 133"
+    }
+  },
+  "abi": { "version": 1, "transport": "wasm" },
+  "limits": { "maxWidth": 1280, "maxHeight": 720 },
+  "capabilities": {
+    "reference": true,
+    "checkers": true,
+    "compute": false,
+    "glsl": false,
+    "snapshot": false
+  },
+  "tests": [
+    {
+      "id": "reference",
+      "label": "Reference frame",
+      "description": "128x128 deterministic 2D scene: clear, solid and alpha rects, tinted gem sprite.",
+      "expected": "0x09bf7db223e17525",
+      "width": 128,
+      "height": 128,
+      "hash": "fnv1a64"
+    },
+    {
+      "id": "checkers",
+      "label": "Checkers parity",
+      "description": "1280x720 instanced board and procedural sprite; exact fixture hashes.",
+      "expected": [
+        "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+        "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+        "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3"
+      ],
+      "width": 1280,
+      "height": 720,
+      "hash": "sha256"
+    }
+  ],
+  "provenance": {
+    "repos": {
+      "gpu": "https://github.com/jpeckenpaugh/lodolite-gpu-livive-net",
+      "npu": "https://github.com/jpeckenpaugh/lodolite-livive-net",
+      "appliance": "https://github.com/jpeckenpaugh/arm-rs-livive-net"
+    }
+  }
+}

@@ -1,0 +1,1321 @@
+/*
+ * Lodolite GPU web panel — static hypervisor.
+ *
+ * Boots the committed wasm build, verifies the manifest/ABI contract, renders
+ * the reference frame, then reveals the device panel. There is no build step
+ * and no network access beyond this origin.
+ *
+ * Screenshot / inspection URL query affordances (normal visits are unchanged):
+ *   ?demo=reference | ?demo=checkers
+ *        Reaches Device, opens Tests and runs that test once.
+ *   ?panel=device | tests | quickstart | about
+ *        Opens that section after boot. Combine with ?demo=… if useful.
+ *   ?static=1
+ *        Disables animations and transitions for stable screenshots.
+ * Example: index.html?demo=checkers&static=1
+ */
+(function () {
+  'use strict';
+
+  const MANIFEST_URL = 'web/manifest.json';
+  const WASM_URL = 'web/lodolite_gpu_web.wasm';
+  const MANIFEST_SCHEMA = 'lodolite.gpu.harness/1';
+  const UI_VERSION = '1.0.0';
+  const FALLBACK_REFERENCE = '0x09bf7db223e17525';
+  const FRAME_BUDGET_MS = 1000 / 60;
+
+  const REQUIRED_EXPORTS = [
+    'gpu_abi_version', 'gpu_health', 'gpu_last_error', 'gpu_reset',
+    'gpu_run_reference', 'gpu_run_checkers',
+    'gpu_frame_ptr', 'gpu_frame_len', 'gpu_frame_width', 'gpu_frame_height',
+    'gpu_hash_ptr', 'gpu_hash_len', 'gpu_stats_ptr', 'gpu_stats_len'
+  ];
+
+  const REPO_FALLBACK = {
+    gpu: 'https://github.com/jpeckenpaugh/lodolite-gpu-livive-net',
+    npu: 'https://github.com/jpeckenpaugh/lodolite-livive-net',
+    appliance: 'https://github.com/jpeckenpaugh/arm-rs-livive-net'
+  };
+
+  const params = new URLSearchParams(window.location.search);
+  const demoParam = (params.get('demo') || '').toLowerCase();
+  const panelParam = (params.get('panel') || '').toLowerCase();
+  const staticMode = params.get('static') === '1';
+  if (staticMode) document.documentElement.classList.add('is-static');
+  // Headless Chrome clamps --window-size below 500 CSS px, so a 390 px
+  // screenshot is a crop of a 500 px layout. In that capture configuration
+  // only, pin the mobile panel to the 390 px column so the crop is complete.
+  if (staticMode && window.innerWidth === 500) {
+    document.documentElement.classList.add('capture-narrow');
+  }
+
+  const state = {
+    manifest: null,
+    instance: null,
+    wasmSha: null,
+    abi: null,
+    health: 0,
+    lastError: 0,
+    ready: false,
+    busy: false,
+    tests: {},
+    cards: {},
+    lastRun: null,
+    previewScale: 2,
+    instruments: true,
+    demo: (demoParam === 'reference' || demoParam === 'checkers') ? demoParam : null,
+    panel: (['device', 'tests', 'quickstart', 'about'].indexOf(panelParam) >= 0) ? panelParam : null,
+    bootChecks: []
+  };
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
+
+  const dom = {};
+  const gauges = { rail: {}, flight: {} };
+  const counterNodes = { rail: {}, flight: {} };
+
+  const GAUGE_DEFS = [
+    { id: 'coverage', name: 'Overdraw' },
+    { id: 'traffic', name: 'Traffic' },
+    { id: 'velocity', name: 'Velocity' },
+    { id: 'parity', name: 'Parity' }
+  ];
+  const COUNTER_KEYS = [
+    { id: 'draws', name: 'Draws' },
+    { id: 'instances', name: 'Instances' },
+    { id: 'vertices', name: 'Vertices' },
+    { id: 'fragments', name: 'Fragments' },
+    { id: 'cycles', name: 'Cycles', note: 'simulated' }
+  ];
+
+  const GAUGE_R = 32;
+  const GAUGE_C = 2 * Math.PI * GAUGE_R;
+  const GAUGE_ARC = GAUGE_C * 0.75;
+
+  const reducedMotion = () =>
+    staticMode || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function BootError(check, code, expected, observed, detail, cause) {
+    this.name = 'BootError';
+    this.check = check;
+    this.code = code;
+    this.expected = expected;
+    this.observed = observed;
+    this.detail = detail || '';
+    this.cause = cause || null;
+  }
+  BootError.prototype = Object.create(Error.prototype);
+  BootError.prototype.constructor = BootError;
+
+  /* ── Small helpers ──────────────────────────────────────────────────── */
+
+  function fmtInt(n) {
+    const v = Number(n) || 0;
+    return v.toLocaleString('en-US');
+  }
+
+  function fmtBytes(n) {
+    const v = Number(n) || 0;
+    if (v < 1024) return v + ' B';
+    if (v < 1024 * 1024) return (v / 1024).toFixed(1) + ' KB';
+    return (v / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function truncate(hash, n) {
+    const s = String(hash || '—');
+    return s.length > n ? s.slice(0, n) + '…' : s;
+  }
+
+  function normalizeHash(value) {
+    let h = String(value == null ? '' : value).trim();
+    if (/^0x[0-9a-f]+$/i.test(h)) {
+      try { return '0x' + BigInt(h).toString(16); } catch (_) { /* fall through */ }
+    }
+    return h.toLowerCase();
+  }
+
+  function hashEquals(a, b) {
+    const x = normalizeHash(a);
+    const y = normalizeHash(b);
+    return x !== '' && x === y;
+  }
+
+  function semverAtLeast(have, need) {
+    const a = String(have).split('.').map((p) => parseInt(p, 10) || 0);
+    const b = String(need).split('.').map((p) => parseInt(p, 10) || 0);
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+      const x = a[i] || 0;
+      const y = b[i] || 0;
+      if (x > y) return true;
+      if (x < y) return false;
+    }
+    return true;
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /* ── Boot UI ────────────────────────────────────────────────────────── */
+
+  function setCheck(name, status, note) {
+    state.bootChecks.push({ name: name, status: status, note: note || '' });
+    const li = $('.boot-checks li[data-check="' + name + '"]');
+    if (!li) return;
+    li.classList.remove('running', 'pass', 'fail');
+    li.classList.add(status);
+    const label = $('.check-state', li);
+    if (label) {
+      label.textContent = status === 'pass' ? 'OK'
+        : status === 'fail' ? 'Fail'
+          : status === 'running' ? '…' : 'Waiting';
+      if (note) label.title = note;
+    }
+  }
+
+  function setBootProgress(pct) {
+    const bar = $('#bootBar');
+    const progress = $('.boot-progress');
+    if (bar) bar.style.width = pct + '%';
+    if (progress) progress.setAttribute('aria-valuenow', String(pct));
+  }
+
+  function bootNote(text) {
+    const el = $('#bootNote');
+    if (el) el.textContent = text;
+  }
+
+  /* ── Manifest / wasm ────────────────────────────────────────────────── */
+
+  async function loadManifest() {
+    let res;
+    try {
+      res = await fetch(MANIFEST_URL, { cache: 'no-store' });
+    } catch (err) {
+      throw new BootError('manifest', 'MANIFEST_FETCH', 'HTTP 200 for ' + MANIFEST_URL,
+        'Network error: ' + err.message, String(err && err.stack || err), err);
+    }
+    if (!res.ok) {
+      throw new BootError('manifest', 'MANIFEST_HTTP_' + res.status, 'HTTP 200 for ' + MANIFEST_URL,
+        'HTTP ' + res.status, 'Manifest response status ' + res.status);
+    }
+    let json;
+    try {
+      json = await res.json();
+    } catch (err) {
+      throw new BootError('manifest', 'MANIFEST_PARSE', 'Valid JSON', err.message,
+        String(err && err.stack || err), err);
+    }
+    if (!json || json.schema !== MANIFEST_SCHEMA) {
+      throw new BootError('manifest', 'MANIFEST_SCHEMA', MANIFEST_SCHEMA,
+        json && json.schema ? json.schema : 'missing schema',
+        'Manifest: ' + JSON.stringify(json, null, 2));
+    }
+    const min = json.ui && json.ui.minVersion;
+    if (min && !semverAtLeast(UI_VERSION, min)) {
+      throw new BootError('manifest', 'UI_TOO_OLD', 'UI ≥ ' + min, 'UI ' + UI_VERSION,
+        'The manifest requires a newer hypervisor.');
+    }
+    if (!Array.isArray(json.tests) || !json.tests.length) {
+      throw new BootError('manifest', 'MANIFEST_TESTS', 'Non-empty tests array',
+        'Missing tests', 'Manifest: ' + JSON.stringify(json, null, 2));
+    }
+    json.tests.forEach((test) => { if (test && test.id) state.tests[test.id] = test; });
+    state.manifest = json;
+    return json;
+  }
+
+  async function sha256Hex(bytes) {
+    if (!(window.crypto && window.crypto.subtle)) return null;
+    try {
+      const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+      return Array.prototype.map.call(new Uint8Array(digest), (b) =>
+        b.toString(16).padStart(2, '0')).join('');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function loadWasm() {
+    let res;
+    try {
+      res = await fetch(WASM_URL, { cache: 'no-store' });
+    } catch (err) {
+      throw new BootError('wasm', 'WASM_FETCH', 'HTTP 200 for ' + WASM_URL,
+        'Network error: ' + err.message, String(err && err.stack || err), err);
+    }
+    if (!res.ok) {
+      throw new BootError('wasm', 'WASM_HTTP_' + res.status, 'HTTP 200 for ' + WASM_URL,
+        'HTTP ' + res.status,
+        'The wasm artifact is not built or not deployed yet.',
+        'Response status ' + res.status);
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    state.wasmSha = await sha256Hex(bytes);
+
+    if (!('WebAssembly' in window)) {
+      throw new BootError('wasm', 'WASM_UNSUPPORTED', 'WebAssembly support', 'Not available',
+        'This browser cannot instantiate WebAssembly.');
+    }
+    let instance;
+    try {
+      const result = await WebAssembly.instantiate(bytes, {});
+      instance = result.instance;
+    } catch (err) {
+      throw new BootError('wasm', 'WASM_INSTANTIATE', 'Instantiable module', err.message,
+        String(err && err.stack || err), err);
+    }
+    state.instance = instance;
+    return { instance: instance, bytes: bytes };
+  }
+
+  function verifyExports(instance) {
+    const ex = instance.exports;
+    if (!(ex.memory instanceof WebAssembly.Memory)) {
+      throw new BootError('abi', 'EXPORT_MEMORY_MISSING', 'export memory', 'missing',
+        'Exports: ' + Object.keys(ex).join(', '));
+    }
+    const missing = REQUIRED_EXPORTS.filter((name) => typeof ex[name] !== 'function');
+    if (missing.length) {
+      throw new BootError('abi', 'EXPORT_MISSING', REQUIRED_EXPORTS.join(', '),
+        'Missing: ' + missing.join(', '), 'Exports: ' + Object.keys(ex).join(', '));
+    }
+    const abi = ex.gpu_abi_version() >>> 0;
+    state.abi = abi;
+    const expected = state.manifest && state.manifest.abi ? state.manifest.abi.version : 1;
+    if (abi !== expected) {
+      throw new BootError('abi', 'ABI_MISMATCH', 'ABI version ' + expected, 'ABI version ' + abi,
+        'Manifest abi.version=' + expected + ', wasm gpu_abi_version()=' + abi);
+    }
+    return abi;
+  }
+
+  /* ── Device reads ───────────────────────────────────────────────────── */
+
+  function readHash(ex) {
+    const ptr = ex.gpu_hash_ptr() >>> 0;
+    const len = ex.gpu_hash_len() >>> 0;
+    if (!len) return '';
+    const bytes = new Uint8Array(ex.memory.buffer, ptr, len).slice();
+    let text = new TextDecoder('utf-8').decode(bytes);
+    text = text.replace(/\0+$/g, '').trim();
+    return text;
+  }
+
+  function readFrame(ex) {
+    const w = ex.gpu_frame_width() >>> 0;
+    const h = ex.gpu_frame_height() >>> 0;
+    const ptr = ex.gpu_frame_ptr() >>> 0;
+    const len = ex.gpu_frame_len() >>> 0;
+    const need = w * h * 4;
+    if (!w || !h) throw new Error('Frame dimensions are zero (' + w + '×' + h + ').');
+    if (len < need) {
+      throw new Error('Frame buffer is ' + len + ' bytes, expected ' + need + ' for ' + w + '×' + h + ' RGBA.');
+    }
+    const bytes = new Uint8Array(ex.memory.buffer, ptr, need).slice();
+    return { w: w, h: h, bytes: bytes };
+  }
+
+  function readStats(ex) {
+    const ptr = ex.gpu_stats_ptr() >>> 0;
+    const n = Math.min(ex.gpu_stats_len() >>> 0, 8);
+    const raw = n ? Array.prototype.slice.call(new Float64Array(ex.memory.buffer, ptr, n)) : [];
+    while (raw.length < 8) raw.push(0);
+    return {
+      draws: raw[0],
+      instances: raw[1],
+      vertices: raw[2],
+      fragments: raw[3],
+      textureSamples: raw[4],
+      bytesWritten: raw[5],
+      cycles: raw[6],
+      parity: raw[7]
+    };
+  }
+
+  function drawFrame(canvas, frame, smooth) {
+    if (!frame) return;
+    if (smooth) {
+      const off = document.createElement('canvas');
+      off.width = frame.w;
+      off.height = frame.h;
+      const offCtx = off.getContext('2d');
+      if (!offCtx) throw new Error('2D canvas is unavailable.');
+      offCtx.putImageData(new ImageData(new Uint8ClampedArray(frame.bytes), frame.w, frame.h), 0, 0);
+      const outW = Math.min(640, frame.w);
+      const outH = Math.round(outW * frame.h / frame.w);
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('2D canvas is unavailable.');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.clearRect(0, 0, outW, outH);
+      ctx.drawImage(off, 0, 0, outW, outH);
+      canvas.classList.add('smooth');
+      canvas.dataset.rendered = 'smooth:' + frame.w + 'x' + frame.h;
+    } else {
+      canvas.width = frame.w;
+      canvas.height = frame.h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('2D canvas is unavailable.');
+      const image = new ImageData(new Uint8ClampedArray(frame.bytes), frame.w, frame.h);
+      ctx.putImageData(image, 0, 0);
+      canvas.classList.remove('smooth');
+      canvas.dataset.rendered = 'raw:' + frame.w + 'x' + frame.h;
+    }
+  }
+
+  function drawCheckersCrop(canvas, frame) {
+    // Display-only crop. The Checkers fixture is a 128x128 board at the
+    // origin of a 1280x720 frame; hashes still cover the full frame.
+    const board = Math.min(128, frame.w, frame.h);
+    const pad = 16;
+    const size = board + pad * 2;
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const offCtx = off.getContext('2d');
+    if (!offCtx) throw new Error('2D canvas is unavailable.');
+    const r = frame.bytes[0];
+    const g = frame.bytes[1];
+    const b = frame.bytes[2];
+    const a = frame.bytes[3];
+    offCtx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + (a / 255).toFixed(3) + ')';
+    offCtx.fillRect(0, 0, size, size);
+
+    const boardBytes = new Uint8ClampedArray(board * board * 4);
+    for (let y = 0; y < board; y += 1) {
+      const rowStart = y * frame.w * 4;
+      boardBytes.set(frame.bytes.subarray(rowStart, rowStart + board * 4), y * board * 4);
+    }
+    offCtx.putImageData(new ImageData(boardBytes, board, board), pad, pad);
+
+    const out = 320;
+    canvas.width = out;
+    canvas.height = out;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('2D canvas is unavailable.');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, out, out);
+    ctx.drawImage(off, 0, 0, out, out);
+    canvas.classList.remove('smooth');
+    canvas.dataset.rendered = 'checkers-crop';
+  }
+
+  /* ── Runs ───────────────────────────────────────────────────────────── */
+
+  function runReferenceRaw() {
+    const ex = state.instance.exports;
+    const t0 = performance.now();
+    const rc = ex.gpu_run_reference();
+    const hostMs = performance.now() - t0;
+    const hash = readHash(ex);
+    const stats = readStats(ex);
+    let frame = null;
+    try { frame = readFrame(ex); } catch (_) { frame = null; }
+    return { ok: rc === 0, rc: rc, hostMs: hostMs, hash: hash, stats: stats, frame: frame };
+  }
+
+  function runCheckersRaw(frames) {
+    const ex = state.instance.exports;
+    const t0 = performance.now();
+    const hashes = [];
+    const perFrame = [];
+    let lastStats = readStats(ex);
+    let lastFrame = null;
+    for (let i = 0; i < frames.length; i += 1) {
+      const frameIndex = frames[i];
+      const start = performance.now();
+      const rc = ex.gpu_run_checkers(frameIndex);
+      const ms = performance.now() - start;
+      if (rc !== 0) {
+        return {
+          ok: false,
+          rc: rc,
+          failedFrame: frameIndex,
+          hostMs: performance.now() - t0,
+          hashes: hashes,
+          perFrame: perFrame,
+          stats: lastStats,
+          frame: lastFrame
+        };
+      }
+      const hash = readHash(ex);
+      hashes.push(hash);
+      lastStats = readStats(ex);
+      try { lastFrame = readFrame(ex); } catch (_) { /* keep previous frame */ }
+      perFrame.push({ frame: frameIndex, ms: ms, hash: hash });
+    }
+    return {
+      ok: true,
+      rc: 0,
+      hostMs: performance.now() - t0,
+      hashes: hashes,
+      perFrame: perFrame,
+      stats: lastStats,
+      frame: lastFrame
+    };
+  }
+
+  function expectedFor(id) {
+    const test = state.tests[id];
+    if (!test) return [];
+    if (Array.isArray(test.expected)) return test.expected.slice();
+    if (typeof test.expected === 'string') return [test.expected];
+    return [];
+  }
+
+  function bootReference() {
+    const expected = expectedFor('reference')[0] || FALLBACK_REFERENCE;
+    let result;
+    try {
+      result = runReferenceRaw();
+    } catch (err) {
+      throw new BootError('reference', 'REFERENCE_CALL_FAILED', 'gpu_run_reference() returns 0',
+        err.message, String(err && err.stack || err), err);
+    }
+    if (!result.ok) {
+      throw new BootError('reference', 'REFERENCE_RUN_FAILED', 'gpu_run_reference() = 0',
+        'returned ' + result.rc, 'Raw run: ' + JSON.stringify({
+          rc: result.rc, hash: result.hash, stats: result.stats
+        }));
+    }
+    if (!hashEquals(result.hash, expected)) {
+      throw new BootError('reference', 'REFERENCE_HASH_MISMATCH', expected,
+        result.hash || '(empty hash)',
+        'Host FNV-1a 64 reference hash differs from the manifest pin.');
+    }
+    state.lastRun = {
+      id: 'reference',
+      label: 'Reference frame',
+      pass: true,
+      hostMs: result.hostMs,
+      hashes: [result.hash],
+      expected: [expected],
+      stats: result.stats,
+      frame: result.frame,
+      perFrame: [{ frame: 0, ms: result.hostMs, hash: result.hash }]
+    };
+    return result;
+  }
+
+  /* ── Screens ────────────────────────────────────────────────────────── */
+
+  function selectScreen(name, opts) {
+    const target = ['device', 'tests', 'quickstart', 'about'].indexOf(name) >= 0 ? name : 'device';
+    $$('.screen').forEach((section) => {
+      section.hidden = section.dataset.screen !== target;
+    });
+    $$('.nav-btn').forEach((btn) => {
+      if (btn.dataset.screen === target) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
+    const heading = $('.screen[data-screen="' + target + '"] h1');
+    if (opts && opts.focusHeading && heading) {
+      heading.setAttribute('tabindex', '-1');
+      heading.focus({ preventScroll: true });
+    }
+    if (window.matchMedia('(max-width: 960px)').matches) {
+      window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    }
+    if (target === 'quickstart' && state.ready) checkQuickstart();
+  }
+
+  function refreshHealth() {
+    if (!state.instance) return;
+    const ex = state.instance.exports;
+    state.health = ex.gpu_health() >>> 0;
+    state.lastError = ex.gpu_last_error() >>> 0;
+    const healthEl = $('#devHealth');
+    if (healthEl) {
+      if (state.health === 0) {
+        healthEl.innerHTML = '<span class="ok">Healthy · no faults</span>';
+      } else {
+        healthEl.innerHTML = '<span class="bad">Fault mask 0x' + state.health.toString(16) +
+          '</span> <span class="mono">last error 0x' + (state.lastError >>> 0).toString(16) + '</span>';
+      }
+    }
+    const pill = $('#statusPill');
+    if (pill) {
+      pill.className = 'status-pill' + (state.health ? ' warn' : '');
+      $('#statusText').textContent = state.health ? 'Device ready · attention' : 'Device ready';
+    }
+  }
+
+  function applyManifestToUI() {
+    const m = state.manifest;
+    const build = (m && m.build) || {};
+    const limits = (m && m.limits) || {};
+    const repos = (m && m.provenance && m.provenance.repos) || REPO_FALLBACK;
+
+    $('#devBuild').textContent = build.id || '—';
+    $('#devUi').textContent = UI_VERSION;
+    $('#devAbi').textContent = state.abi != null ? 'v' + state.abi : '—';
+    $('#devRenderer').textContent = build.renderer || '—';
+    const shaText = state.wasmSha || build.wasmSha256 || '—';
+    const shaEl = $('#devSha');
+    shaEl.textContent = shaText;
+    shaEl.title = state.wasmSha || shaText;
+    $('#devLimits').textContent = limits.maxWidth
+      ? limits.maxWidth + ' × ' + limits.maxHeight : '—';
+
+    refreshHealth();
+
+    $('#railFoot').textContent = 'v' + UI_VERSION + ' · ABI ' + (state.abi != null ? state.abi : '—');
+
+    $('#linkGpu').href = repos.gpu || REPO_FALLBACK.gpu;
+    $('#linkNpu').href = repos.npu || REPO_FALLBACK.npu;
+    $('#linkAppliance').href = repos.appliance || REPO_FALLBACK.appliance;
+
+    $('#aboutUi').textContent = UI_VERSION + ' (hypervisor)';
+    $('#aboutBuild').textContent = build.id || '—';
+    $('#aboutAbi').textContent = state.abi != null ? 'v' + state.abi + ' · wasm' : '—';
+    $('#aboutRenderer').textContent = build.renderer || '—';
+    const aboutSha = $('#aboutSha');
+    aboutSha.textContent = state.wasmSha || build.wasmSha256 || '—';
+    aboutSha.title = aboutSha.textContent;
+
+    const tc = build.toolchain || {};
+    $('#aboutRustc').textContent = tc.rustc || '—';
+    $('#aboutCargo').textContent = tc.cargo || '—';
+    $('#aboutWasmOpt').textContent = tc.wasmOpt || '—';
+    $('#aboutBuiltAt').textContent = build.builtAt || '—';
+
+    [['Gpu', repos.gpu], ['Npu', repos.npu], ['Appliance', repos.appliance]].forEach((pair) => {
+      const key = pair[0];
+      const url = pair[1] || REPO_FALLBACK[key.toLowerCase()] || '';
+      const link = $('#about' + key);
+      const host = $('#about' + key + 'Host');
+      if (link) link.href = url;
+      if (host) {
+        host.textContent = String(url).replace(/^https?:\/\//, '').replace(/\/$/, '');
+      }
+    });
+  }
+
+  /* ── Test cards ─────────────────────────────────────────────────────── */
+
+  function buildTestCards() {
+    const list = $('#testList');
+    list.textContent = '';
+    const tests = (state.manifest && state.manifest.tests) || [];
+    tests.forEach((test) => {
+      state.tests[test.id] = test;
+      const expected = Array.isArray(test.expected) ? test.expected : [test.expected].filter(Boolean);
+      const base = test.id === 'checkers' ? 200 : 96;
+      const previewW = test.id === 'checkers' ? 160 : test.width;
+      const previewH = test.id === 'checkers' ? 160 : test.height;
+      const card = document.createElement('article');
+      card.className = 'card test-card';
+      card.dataset.test = test.id;
+      card.setAttribute('aria-labelledby', 'test-title-' + test.id);
+      card.innerHTML =
+        '<header class="test-head">' +
+          '<div><h3 id="test-title-' + escapeHtml(test.id) + '">' + escapeHtml(test.label || test.id) + '</h3>' +
+          '<p class="sub">' + escapeHtml(test.width + ' × ' + test.height) + ' · ' +
+            escapeHtml(String(test.hash || 'hash').toUpperCase()) + '</p></div>' +
+          '<span class="badge" data-badge>Not run</span>' +
+        '</header>' +
+        '<div class="preview"><div class="scaled" data-scaled>' +
+          '<canvas data-canvas width="' + previewW + '" height="' + previewH + '" ' +
+            'aria-label="' + escapeHtml((test.label || test.id) + ' preview') + '"></canvas>' +
+        '</div></div>' +
+        (test.id === 'checkers'
+          ? '<p class="preview-cap">Board crop · full ' + test.width + ' × ' + test.height +
+            ' frame hashed</p>'
+          : '') +
+        '<div class="test-actions">' +
+          '<button class="btn primary compact" type="button" data-run>Run test</button>' +
+          '<span class="meta" data-meta>Not run</span>' +
+        '</div>' +
+        '<dl class="test-facts">' +
+          '<div><dt>Expected</dt><dd data-expected class="' +
+            (expected.length > 1 ? 'hash-list' : '') + '"></dd></div>' +
+          '<div><dt>Observed</dt><dd data-observed>—</dd></div>' +
+          '<div><dt>Host time</dt><dd data-ms>—</dd></div>' +
+        '</dl>' +
+        '<dl class="counters" data-counters></dl>' +
+        '<details class="detail"><summary>Detail</summary>' +
+          '<div class="detail-body" data-detail>No run yet.</div></details>';
+
+      const expectedEl = $('[data-expected]', card);
+      const scaled = $('[data-scaled]', card);
+      if (scaled) scaled.style.setProperty('--preview-base', base + 'px');
+      if (expected.length > 1) {
+        expected.forEach((h) => {
+          const row = document.createElement('div');
+          row.textContent = h;
+          expectedEl.appendChild(row);
+        });
+      } else {
+        expectedEl.textContent = expected[0] || '—';
+      }
+
+      const countersEl = $('[data-counters]', card);
+      COUNTER_KEYS.slice(0, 3).forEach((key) => {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = '<dt>' + key.name + '</dt><dd data-c="' + key.id + '">—</dd>';
+        countersEl.appendChild(wrap);
+      });
+      const cycleWrap = document.createElement('div');
+      cycleWrap.innerHTML = '<dt>Cycles</dt><dd data-c="cycles">—</dd>';
+      countersEl.appendChild(cycleWrap);
+      const fragWrap = document.createElement('div');
+      fragWrap.innerHTML = '<dt>Fragments</dt><dd data-c="fragments">—</dd>';
+      countersEl.appendChild(fragWrap);
+
+      list.appendChild(card);
+
+      const runBtn = $('[data-run]', card);
+      runBtn.addEventListener('click', () => runTest(test.id));
+
+      state.cards[test.id] = {
+        el: card,
+        test: test,
+        badge: $('[data-badge]', card),
+        canvas: $('[data-canvas]', card),
+        runBtn: runBtn,
+        meta: $('[data-meta]', card),
+        observed: $('[data-observed]', card),
+        ms: $('[data-ms]', card),
+        detail: $('[data-detail]', card),
+        counters: {
+          draws: $('[data-c="draws"]', card),
+          instances: $('[data-c="instances"]', card),
+          vertices: $('[data-c="vertices"]', card),
+          fragments: $('[data-c="fragments"]', card),
+          cycles: $('[data-c="cycles"]', card)
+        }
+      };
+    });
+  }
+
+  function setBadge(card, kind, text) {
+    card.badge.className = 'badge' + (kind ? ' ' + kind : '');
+    card.badge.textContent = text;
+  }
+
+  function fillCounters(nodes, stats) {
+    if (!nodes) return;
+    if (nodes.draws) nodes.draws.textContent = fmtInt(stats.draws);
+    if (nodes.instances) nodes.instances.textContent = fmtInt(stats.instances);
+    if (nodes.vertices) nodes.vertices.textContent = fmtInt(stats.vertices);
+    if (nodes.fragments) nodes.fragments.textContent = fmtInt(stats.fragments);
+    if (nodes.cycles) nodes.cycles.textContent = fmtInt(stats.cycles);
+  }
+
+  function setBusyUI() {
+    const busy = state.busy;
+    $$('[data-run], #runAll, [data-action]').forEach((btn) => {
+      btn.disabled = busy;
+    });
+    if (!busy) {
+      state.cards && Object.keys(state.cards).forEach((id) => {
+        const card = state.cards[id];
+        if (card && card.runBtn) card.runBtn.disabled = false;
+      });
+    }
+  }
+
+  function setRunStatus(text) {
+    const el = $('#runStatus');
+    if (el) el.textContent = text;
+  }
+
+  async function runTest(id) {
+    if (!state.ready || state.busy) return;
+    const card = state.cards[id];
+    if (!card) return;
+    const expected = expectedFor(id);
+    state.busy = true;
+    setBusyUI();
+    setBadge(card, 'running', 'Running');
+    card.meta.textContent = 'Running…';
+    setRunStatus((card.test.label || id) + ' running…');
+    try {
+      let result;
+      if (id === 'reference') {
+        const raw = runReferenceRaw();
+        if (!raw.ok) {
+          throw new RunError('REFERENCE_RUN_FAILED', 'gpu_run_reference() = 0', 'returned ' + raw.rc,
+            'Raw run: ' + JSON.stringify({ rc: raw.rc, hash: raw.hash }));
+        }
+        if (!raw.frame) {
+          throw new RunError('FRAME_UNAVAILABLE', 'Readable RGBA frame', 'gpu_frame_len() was too small',
+            'Frame could not be read after gpu_run_reference().');
+        }
+        const pass = raw.hash !== '' && expected.length > 0 && hashEquals(raw.hash, expected[0]);
+        result = {
+          pass: pass,
+          hostMs: raw.hostMs,
+          hashes: [raw.hash],
+          expected: expected,
+          stats: raw.stats,
+          frame: raw.frame,
+          perFrame: [{ frame: 0, ms: raw.hostMs, hash: raw.hash }],
+          error: pass ? null : {
+            code: 'REFERENCE_HASH_MISMATCH', expected: expected[0] || '—', observed: raw.hash || '(empty)'
+          }
+        };
+      } else if (id === 'checkers') {
+        if (expected.length !== 3) {
+          throw new RunError('FIXTURE_MISSING', 'Three pinned hashes in manifest.tests',
+            expected.length + ' found', 'The checkers test needs three expected hashes.');
+        }
+        const raw = runCheckersRaw([0, 1, 2]);
+        if (!raw.ok) {
+          throw new RunError('CHECKERS_RUN_FAILED', 'gpu_run_checkers() = 0',
+            'frame ' + raw.failedFrame + ' returned ' + raw.rc,
+            'Raw hashes: ' + JSON.stringify(raw.hashes));
+        }
+        if (!raw.frame) {
+          throw new RunError('FRAME_UNAVAILABLE', 'Readable RGBA frame', 'gpu_frame_len() was too small',
+            'Frame could not be read after gpu_run_checkers(2).');
+        }
+        const results = raw.hashes.map((h, i) => hashEquals(h, expected[i]));
+        const pass = results.length === 3 && results.every(Boolean);
+        result = {
+          pass: pass,
+          hostMs: raw.hostMs,
+          hashes: raw.hashes,
+          expected: expected,
+          stats: raw.stats,
+          frame: raw.frame,
+          perFrame: raw.perFrame,
+          error: pass ? null : {
+            code: 'CHECKERS_HASH_MISMATCH', expected: expected.join(', '), observed: raw.hashes.join(', ')
+          }
+        };
+      } else {
+        throw new RunError('TEST_UNSUPPORTED', 'reference or checkers', id,
+          'No runner is wired for this manifest test.');
+      }
+
+      applyResult(card, id, result);
+      state.lastRun = Object.assign({ id: id, label: card.test.label || id }, result);
+      updateInstruments(state.lastRun);
+      setRunStatus((card.test.label || id) + ': ' + (result.pass ? 'PASS' : 'FAIL') +
+        ' · ' + result.hostMs.toFixed(1) + ' ms host');
+    } catch (err) {
+      applyRunError(card, id, err);
+      setRunStatus((card.test.label || id) + ': error ' + (err.code || 'UNEXPECTED'));
+    } finally {
+      state.busy = false;
+      setBusyUI();
+      if (state.ready) refreshHealth();
+    }
+  }
+
+  function RunError(code, expected, observed, detail) {
+    this.name = 'RunError';
+    this.code = code;
+    this.expected = expected;
+    this.observed = observed;
+    this.detail = detail || '';
+  }
+  RunError.prototype = Object.create(Error.prototype);
+  RunError.prototype.constructor = RunError;
+
+  function applyResult(card, id, result) {
+    setBadge(card, result.pass ? 'pass' : 'fail',
+      result.pass ? '✓ PASS' : '✗ FAIL');
+    card.meta.textContent = result.pass ? 'Verified' : 'Mismatch';
+    card.ms.textContent = result.hostMs.toFixed(1) + ' ms' +
+      (id === 'checkers' ? ' (3 frames)' : '');
+
+    const observedEl = card.observed;
+    observedEl.textContent = '';
+    if (id === 'checkers') {
+      observedEl.classList.add('hash-list');
+      result.hashes.forEach((h, i) => {
+        const row = document.createElement('div');
+        const ok = hashEquals(h, result.expected[i]);
+        row.textContent = (ok ? '✓ ' : '✗ ') + h;
+        observedEl.appendChild(row);
+      });
+    } else {
+      observedEl.classList.remove('hash-list');
+      observedEl.textContent = (result.pass ? '✓ ' : '✗ ') + (result.hashes[0] || '—');
+    }
+
+    fillCounters(card.counters, result.stats);
+    if (result.frame) {
+      try {
+        if (id === 'checkers') drawCheckersCrop(card.canvas, result.frame);
+        else drawFrame(card.canvas, result.frame, false);
+      } catch (err) {
+        card.detail.textContent = 'Frame render failed: ' + err.message;
+      }
+    }
+
+    let detail = '';
+    if (card.test.description) detail += '<p>' + escapeHtml(card.test.description) + '</p>';
+    detail += '<p>Hash: ' + escapeHtml(String(card.test.hash || 'fnv1a64').toUpperCase()) +
+      ' · Frame ' + card.test.width + '×' + card.test.height + '</p>';
+    if (id === 'checkers') {
+      detail += '<p>Frames 0/1/2 (initial, first move, second move). Canvas shows a 160×160 board crop of frame 2, upscaled; hashes cover the full ' +
+        card.test.width + '×' + card.test.height + ' frame.</p>';
+      detail += '<p>' + result.perFrame.map((f) =>
+        'frame ' + f.frame + ': ' + f.ms.toFixed(1) + ' ms').join(' · ') + '</p>';
+    }
+    detail += '<p>Stats parity: ' + (Number(result.stats.parity) >= 0.5 ? '1 (renderer agrees)' : '0') +
+      ' · bytes written ' + fmtInt(result.stats.bytesWritten) +
+      ' · texture samples ' + fmtInt(result.stats.textureSamples) + '</p>';
+    if (result.error) {
+      detail += '<p>Expected ' + escapeHtml(result.error.expected) +
+        ' · observed ' + escapeHtml(result.error.observed) + '</p>';
+    }
+    card.detail.innerHTML = detail;
+    setRunStatus((card.test.label || id) + ': ' + (result.pass ? 'PASS' : 'FAIL'));
+    if (!result.pass) {
+      setBadge(card, 'fail', '✗ FAIL');
+    }
+  }
+
+  function applyRunError(card, id, err) {
+    const code = (err && err.code) || 'UNEXPECTED';
+    setBadge(card, 'fail', '✗ ERROR');
+    card.meta.textContent = 'Error ' + code;
+    card.observed.textContent = '✗ ' + (err && err.observed ? err.observed : err.message || 'unknown error');
+    card.detail.innerHTML = '<p>' + escapeHtml(err && err.message || 'Test failed.') + '</p>' +
+      '<p>Code: ' + escapeHtml(code) + '</p>' +
+      (err && err.expected ? '<p>Expected: ' + escapeHtml(err.expected) + '</p>' : '') +
+      (err && err.detail ? '<p>' + escapeHtml(err.detail) + '</p>' : '');
+  }
+
+  async function runAllTests() {
+    if (!state.ready || state.busy) return;
+    if (!state.cards.reference || !state.cards.checkers) return;
+    await runTest('reference');
+    await runTest('checkers');
+  }
+
+  /* ── Instruments ────────────────────────────────────────────────────── */
+
+  function gaugeMarkup() {
+    return '<svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">' +
+      '<circle class="track" cx="40" cy="40" r="' + GAUGE_R + '" ' +
+        'transform="rotate(135 40 40)" stroke-dasharray="' + GAUGE_ARC.toFixed(2) + ' ' + GAUGE_C.toFixed(2) + '"/>' +
+      '<circle class="fill" cx="40" cy="40" r="' + GAUGE_R + '" ' +
+        'transform="rotate(135 40 40)" stroke-dasharray="0 ' + GAUGE_C.toFixed(2) + '"/>' +
+    '</svg>' +
+    '<div class="gauge-read"><b data-val>—</b><span data-unit></span></div>' +
+    '<div class="gauge-name"></div><div class="gauge-sub" data-sub>No run</div>';
+  }
+
+  function buildInstruments() {
+    const hosts = [
+      { el: $('#railGauges'), store: gauges.rail, prefix: 'rail' },
+      { el: $('#flightGauges'), store: gauges.flight, prefix: 'flight' }
+    ];
+    hosts.forEach((host) => {
+      if (!host.el) return;
+      host.el.textContent = '';
+      GAUGE_DEFS.forEach((def) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'gauge is-idle';
+        wrap.dataset.gauge = def.id;
+        wrap.setAttribute('role', 'meter');
+        wrap.setAttribute('aria-label', def.name);
+        wrap.setAttribute('aria-valuemin', '0');
+        wrap.setAttribute('aria-valuemax', '100');
+        wrap.setAttribute('aria-valuenow', '0');
+        wrap.setAttribute('aria-valuetext', 'No run yet');
+        wrap.innerHTML = gaugeMarkup();
+        $('.gauge-name', wrap).textContent = def.name;
+        host.el.appendChild(wrap);
+        host.store[def.id] = {
+          el: wrap,
+          fill: $('.fill', wrap),
+          val: $('[data-val]', wrap),
+          unit: $('[data-unit]', wrap),
+          sub: $('[data-sub]', wrap)
+        };
+        $('.fill', wrap).dataset.key = host.prefix;
+      });
+    });
+
+    const buildCounters = (host, store) => {
+      if (!host) return;
+      host.textContent = '';
+      COUNTER_KEYS.forEach((key) => {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = '<dt>' + key.name + (key.note ? ' <span class="sr-only">(' + key.note + ')</span>' : '') +
+          '</dt><dd data-c="' + key.id + '">—</dd>';
+        host.appendChild(wrap);
+        store[key.id] = $('[data-c="' + key.id + '"]', wrap);
+      });
+    };
+    buildCounters($('#railCounters'), counterNodes.rail);
+    buildCounters($('#flightCounters'), counterNodes.flight);
+  }
+
+  function setGauge(store, id, ratio, readout, unit, sub, ariaText, stateClass) {
+    const g = store[id];
+    if (!g) return;
+    const clamped = Math.max(0, Math.min(1, ratio));
+    g.fill.style.strokeDasharray = (GAUGE_ARC * clamped).toFixed(2) + ' ' + GAUGE_C.toFixed(2);
+    g.val.textContent = readout;
+    g.unit.textContent = unit || '';
+    g.sub.textContent = sub || '';
+    g.el.setAttribute('aria-valuenow', String(Math.round(clamped * 100)));
+    g.el.setAttribute('aria-valuetext', ariaText);
+    g.el.classList.remove('is-idle', 'is-fail');
+    if (stateClass) g.el.classList.add(stateClass);
+  }
+
+  function updateInstruments(run) {
+    if (!run || !run.stats) return;
+    const stats = run.stats;
+    const w = run.frame ? run.frame.w : (run.stats.width || 0);
+    const h = run.frame ? run.frame.h : (run.stats.height || 0);
+    const pixels = w && h ? w * h : 0;
+    const frameBytes = pixels * 4;
+
+    // bytes_written / 4 ÷ frame pixels: multiple draws can overdraw, so this
+    // ratio can exceed 100%. Shown as "Overdraw", same derivation as before.
+    const coverage = pixels ? (stats.bytesWritten / 4) / pixels : 0;
+    const trafficBytes = stats.bytesWritten + stats.textureSamples;
+    const trafficRatio = frameBytes ? trafficBytes / frameBytes : 0;
+    const velocity = Math.max(0, Math.min(1, run.hostMs / FRAME_BUDGET_MS));
+    const parity = Number(stats.parity) >= 0.5 && run.pass !== false;
+
+    [gauges.rail, gauges.flight].forEach((store) => {
+      setGauge(store, 'coverage', coverage,
+        (coverage * 100).toFixed(1) + '%', 'of frame px',
+        coverage.toFixed(2) + '× frame pixels',
+        'Overdraw ' + coverage.toFixed(2) + ' times frame pixels, ' +
+          (pixels ? fmtBytes(stats.bytesWritten) + ' written / ' + fmtBytes(frameBytes) : 'no frame'));
+      setGauge(store, 'traffic', trafficRatio,
+        fmtBytes(trafficBytes), '',
+        trafficRatio.toFixed(2) + '× frame',
+        'Traffic ' + fmtBytes(trafficBytes) + ', ' + trafficRatio.toFixed(2) + ' times one frame buffer');
+      setGauge(store, 'velocity', velocity,
+        run.hostMs.toFixed(1), 'ms host',
+        fmtInt(stats.cycles) + ' cycles',
+        'Host ' + run.hostMs.toFixed(1) + ' milliseconds, ' + fmtInt(stats.cycles) + ' simulated cycles');
+      setGauge(store, 'parity', parity ? 1 : 0,
+        parity ? 'PASS' : 'FAIL', '',
+        parity ? 'renderer + host agree' : 'check failed',
+        'Parity ' + (parity ? 'pass' : 'fail'),
+        parity ? '' : 'is-fail');
+      // Spark a zero arc for FAIL rather than a full green arc.
+      if (!parity) {
+        const g = store.parity;
+        if (g) g.fill.style.strokeDasharray = '0 ' + GAUGE_C.toFixed(2);
+      }
+    });
+
+    fillCounters(counterNodes.rail, stats);
+    fillCounters(counterNodes.flight, stats);
+
+    const summary = $('#flightSummary');
+    if (summary) {
+      summary.textContent = 'Over ' + (coverage * 100).toFixed(0) + '% · T ' + fmtBytes(trafficBytes) +
+        ' · ' + (parity ? 'PASS' : 'FAIL') + ' · ' + run.hostMs.toFixed(1) + ' ms';
+    }
+    const live = $('#instrLive');
+    if (live) live.textContent = run.label || 'Live';
+    const foot = $('#instrFoot');
+    if (foot) {
+      foot.textContent = 'Last run: ' + (run.label || 'test') + ' · host ' +
+        run.hostMs.toFixed(1) + ' ms. Simulated cycles are virtual, not wall time.';
+    }
+  }
+
+  /* ── Panel wiring ───────────────────────────────────────────────────── */
+
+  function wirePanel() {
+    $$('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectScreen(btn.dataset.screen, { focusHeading: true });
+      });
+    });
+
+    $$('[data-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.action;
+        if (action === 'open-quickstart') {
+          selectScreen('quickstart', { focusHeading: true });
+        } else if (action === 'run-reference' || action === 'run-checkers') {
+          selectScreen('tests');
+          runTest(action === 'run-reference' ? 'reference' : 'checkers');
+        }
+      });
+    });
+
+    $$('[data-scale]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const scale = parseInt(btn.dataset.scale, 10) || 2;
+        state.previewScale = scale;
+        document.documentElement.style.setProperty('--preview-scale', String(scale));
+        $$('[data-scale]').forEach((b) => {
+          b.setAttribute('aria-checked', String(parseInt(b.dataset.scale, 10) === scale));
+        });
+      });
+    });
+    const initialScale = $('[data-scale="2"]');
+    if (initialScale) initialScale.setAttribute('aria-checked', 'true');
+
+    const toggle = $('#instrumentsToggle');
+    if (toggle) {
+      toggle.addEventListener('change', () => {
+        state.instruments = toggle.checked;
+        document.body.classList.toggle('no-instruments', !toggle.checked);
+      });
+    }
+
+    const runAll = $('#runAll');
+    if (runAll) runAll.addEventListener('click', runAllTests);
+
+    const flightToggle = $('#flightToggle');
+    const flightBody = $('#flightBody');
+    if (flightToggle && flightBody) {
+      flightToggle.addEventListener('click', () => {
+        const open = flightBody.hidden;
+        flightBody.hidden = !open;
+        flightToggle.setAttribute('aria-expanded', String(open));
+        $('#flight').classList.toggle('open', open);
+      });
+    }
+
+    const copy = $('#rcCopy');
+    if (copy) copy.addEventListener('click', copyDiagnostics);
+    const retry = $('#rcRetry');
+    if (retry) retry.addEventListener('click', () => window.location.reload());
+  }
+
+  /* ── Quickstart presence ──────────────────────────────────────────────
+   * Probed lazily on first visit to the Quickstart section so a missing PDF
+   * does not produce a 404 on the default Device landing.
+   */
+
+  async function checkQuickstart() {
+    if (state.quickstartChecked) return;
+    state.quickstartChecked = true;
+    const fallback = $('#qsFallback');
+    const embed = $('#qsEmbed');
+    const frame = $('#qsFrame');
+    const download = $('#qsDownload');
+    const sub = $('#qsSub');
+    let available = false;
+    try {
+      const res = await fetch('web/quickstart.pdf', { method: 'HEAD', cache: 'no-store' });
+      available = res.ok;
+    } catch (_) {
+      available = false;
+    }
+    if (!available) {
+      if (fallback) fallback.hidden = false;
+      if (embed) embed.hidden = true;
+      if (download) download.setAttribute('aria-disabled', 'true');
+      if (sub) sub.textContent = 'Unavailable on this build';
+      return;
+    }
+    if (fallback) fallback.hidden = true;
+    if (embed) embed.hidden = false;
+    if (frame) frame.src = 'web/quickstart.pdf';
+    if (download) {
+      download.removeAttribute('aria-disabled');
+      download.href = 'web/quickstart.pdf';
+    }
+    if (sub) sub.textContent = '4-page guide · PDF';
+  }
+
+  /* ── Recovery ───────────────────────────────────────────────────────── */
+
+  function buildDiagnostics(err) {
+    const payload = {
+      ui: UI_VERSION,
+      url: window.location.href,
+      userAgent: navigator.userAgent,
+      time: new Date().toISOString(),
+      check: err && err.check,
+      code: err && err.code,
+      expected: err && err.expected,
+      observed: err && err.observed,
+      detail: err && err.detail,
+      manifest: state.manifest,
+      wasmSha256: state.wasmSha,
+      abi: state.abi,
+      bootChecks: state.bootChecks
+    };
+    return 'Lodolite GPU diagnostics\n' + JSON.stringify(payload, null, 2);
+  }
+
+  async function copyDiagnostics() {
+    const btn = $('#rcCopy');
+    const text = buildDiagnostics(state.bootError || {});
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+      document.body.removeChild(ta);
+    }
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = 'Copied';
+      window.setTimeout(() => { btn.textContent = old; }, 1600);
+    }
+  }
+
+  function showRecovery(err) {
+    const boot = $('#boot');
+    const stage = $('#bootStage');
+    const recovery = $('#recovery');
+    state.bootError = err;
+    if (stage) stage.hidden = true;
+    if (recovery) recovery.hidden = false;
+    if (boot) boot.style.overflowY = 'auto';
+
+    const labels = {
+      manifest: 'Fetch manifest',
+      wasm: 'Instantiate wasm',
+      abi: 'Verify ABI and exports',
+      reference: 'Reference frame hash'
+    };
+    $('#rcCheck').textContent = labels[err.check] || err.check || 'Boot';
+    $('#rcCode').textContent = err.code || 'UNEXPECTED';
+    $('#rcLead').textContent = err.code === 'WASM_HTTP_404' || err.code === 'WASM_FETCH'
+      ? 'The wasm artifact is not available on this build, so the device cannot boot.'
+      : 'A boot check failed, so the panel is not revealed.';
+    $('#rcExpected').textContent = err.expected || '—';
+    $('#rcObserved').textContent = err.observed || '—';
+
+    const passing = state.bootChecks.filter((c) => c.status === 'pass').map((c) => c.name);
+    const raw = {
+      error: {
+        check: err.check, code: err.code, expected: err.expected,
+        observed: err.observed, detail: err.detail,
+        message: err.message || null,
+        stack: err.cause && err.cause.stack ? err.cause.stack : (err.stack || null)
+      },
+      passedChecks: passing,
+      bootChecks: state.bootChecks,
+      abi: state.abi,
+      wasmSha256: state.wasmSha
+    };
+    $('#rcDetail').textContent = JSON.stringify(raw, null, 2);
+    document.title = 'Lodolite GPU · boot failed';
+  }
+
+  /* ── Boot ───────────────────────────────────────────────────────────── */
+
+  async function boot() {
+    try {
+      setCheck('manifest', 'running');
+      setBootProgress(8);
+      bootNote('Fetching build manifest…');
+      const manifest = await loadManifest();
+      setCheck('manifest', 'pass', manifest.schema);
+      setBootProgress(28);
+
+      setCheck('wasm', 'running');
+      bootNote('Instantiating wasm device…');
+      await loadWasm();
+      setCheck('wasm', 'pass', state.wasmSha ? 'sha256 ' + truncate(state.wasmSha, 16) : 'loaded');
+      setBootProgress(52);
+
+      setCheck('abi', 'running');
+      bootNote('Verifying ABI and exports…');
+      verifyExports(state.instance);
+      setCheck('abi', 'pass', 'ABI v' + state.abi);
+      setBootProgress(74);
+
+      setCheck('reference', 'running');
+      bootNote('Rendering reference frame…');
+      bootReference();
+      setCheck('reference', 'pass', state.lastRun.hashes[0]);
+      setBootProgress(100);
+      bootNote('Device ready.');
+
+      const ex = state.instance.exports;
+      state.health = ex.gpu_health() >>> 0;
+      state.lastError = ex.gpu_last_error() >>> 0;
+      state.ready = true;
+
+      buildTestCards();
+      applyManifestToUI();
+      if (state.lastRun) updateInstruments(state.lastRun);
+
+      revealPanel();
+    } catch (err) {
+      const bootErr = err instanceof BootError ? err : new BootError(
+        'reference', 'UNEXPECTED', 'Boot sequence completes',
+        err && err.message ? err.message : String(err),
+        String(err && err.stack || err), err);
+      if (!(err instanceof BootError)) {
+        const running = state.bootChecks.filter((c) => c.status === 'running').pop();
+        bootErr.check = running ? running.name : 'reference';
+        bootErr.code = 'UNEXPECTED';
+      }
+      const li = $('.boot-checks li[data-check="' + bootErr.check + '"]');
+      if (li && !li.classList.contains('fail')) setCheck(bootErr.check, 'fail', bootErr.code);
+      bootNote('Boot failed: ' + bootErr.code);
+      showRecovery(bootErr);
+    }
+  }
+
+  function revealPanel() {
+    const bootEl = $('#boot');
+    const stage = $('#bootStage');
+    const app = $('#app');
+    const finish = () => {
+      if (bootEl) bootEl.hidden = true;
+      if (app) app.hidden = false;
+      const target = state.panel || (state.demo ? 'tests' : 'device');
+      selectScreen(target);
+      if (state.demo) {
+        window.setTimeout(() => {
+          const running = runTest(state.demo);
+          if (running && typeof running.then === 'function') {
+            running.then(() => {
+              const card = state.cards[state.demo];
+              if (card && window.matchMedia('(max-width: 960px)').matches) {
+                card.el.scrollIntoView({
+                  block: 'start',
+                  behavior: reducedMotion() ? 'auto' : 'smooth'
+                });
+              }
+            });
+          }
+        }, 0);
+      }
+    };
+    const instant = reducedMotion() || !stage;
+    if (instant) {
+      finish();
+      return;
+    }
+    if (stage) stage.classList.add('leaving');
+    window.setTimeout(finish, 320);
+  }
+
+  /* ── Start ──────────────────────────────────────────────────────────── */
+
+  function init() {
+    wirePanel();
+    buildInstruments();
+    document.documentElement.style.setProperty('--preview-scale', String(state.previewScale));
+    boot();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

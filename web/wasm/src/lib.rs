@@ -1,0 +1,942 @@
+//! Raw wasm bridge for the Lodolite GPU web panel.
+//!
+//! This crate is a deliberately small `no_std` shell around `lodolite-gles`.
+//! It exposes the fixed C ABI documented in `docs/WEB_PANEL.md`, keeps one
+//! reference context (128x128) and one Checkers context (1280x720) alive, and
+//! returns pointers into static buffers so that no allocator crosses the ABI.
+//!
+//! # Unsafe surface
+//!
+//! Unsafe use is confined to:
+//!
+//! * the bump allocator (one static arena, never freed),
+//! * static `Option` slots for the two renderers,
+//! * creating slices over the static frame buffer,
+//! * returning raw pointers for the ABI.
+//!
+//! The wasm module is single-threaded; the renderers are only reached through
+//! the exported functions.
+
+#![no_std]
+#![allow(clippy::missing_safety_doc)]
+
+extern crate alloc;
+
+use alloc::vec::Vec;
+use core::alloc::{GlobalAlloc, Layout};
+use core::panic::PanicInfo;
+
+use lodolite_gles::{
+    ortho_pixels, BlendEquation, BlendFactor, BufferId, BuiltinProgram, ClearMask, Context,
+    Counters, Error, Filter, Format, Mode, ProgramId, TextureId, Uniform, Usage, VaoId, Wrap,
+};
+
+/// Wire ABI version checked by the JavaScript hypervisor.
+pub const ABI_VERSION: u32 = 1;
+
+/// Arena for the two renderer contexts. Neither context is ever dropped, so a
+/// bump allocator is sufficient and bounded. 64 MiB covers the 1280x720
+/// surface/depth/stencil storage plus object and readback headroom.
+const ARENA_SIZE: usize = 64 * 1024 * 1024;
+
+/// Largest frame produced by either test.
+const MAX_FRAME_BYTES: usize = 1280 * 720 * 4;
+
+static mut ARENA: [u8; ARENA_SIZE] = [0; ARENA_SIZE];
+static mut ARENA_NEXT: usize = 0;
+
+struct BumpAllocator;
+
+unsafe impl GlobalAlloc for BumpAllocator {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let align = layout.align();
+        let start = match ARENA_NEXT.checked_add(align - 1) {
+            Some(value) => value & !(align - 1),
+            None => return core::ptr::null_mut(),
+        };
+        let end = match start.checked_add(layout.size()) {
+            Some(value) => value,
+            None => return core::ptr::null_mut(),
+        };
+        if end > ARENA_SIZE {
+            return core::ptr::null_mut();
+        }
+        ARENA_NEXT = end;
+        core::ptr::addr_of_mut!(ARENA).cast::<u8>().add(start)
+    }
+
+    unsafe fn dealloc(&self, _ptr: *mut u8, _layout: Layout) {
+        // Bump arena: individual allocations live for the module lifetime.
+        // Renderer objects are created once; frame hashing does not allocate.
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: BumpAllocator = BumpAllocator;
+
+#[panic_handler]
+fn panic(_info: &PanicInfo) -> ! {
+    core::arch::wasm32::unreachable()
+}
+
+static mut FRAME: [u8; MAX_FRAME_BYTES] = [0; MAX_FRAME_BYTES];
+static mut FRAME_LEN: u32 = 0;
+static mut FRAME_WIDTH: u32 = 0;
+static mut FRAME_HEIGHT: u32 = 0;
+
+static mut HASH_BUF: [u8; 72] = [0; 72];
+static mut HASH_LEN: u32 = 0;
+
+static mut STATS: [f64; 8] = [0.0; 8];
+
+static mut HEALTH: u32 = 0;
+static mut LAST_ERROR: u32 = 0;
+
+const REFERENCE_EXPECTED: u64 = 0x09bf_7db2_23e1_7525;
+
+const CHECKERS_EXPECTED: [&str; 3] = [
+    "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
+    "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
+    "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+];
+
+// ---------------------------------------------------------------------------
+// Gem texture (copied bit-for-bit from arm-rs gpu-device)
+// ---------------------------------------------------------------------------
+
+const GEM_SIZE: u32 = 8;
+
+const fn build_gem_texture() -> [u8; (GEM_SIZE * GEM_SIZE * 4) as usize] {
+    let mut data = [0u8; (GEM_SIZE * GEM_SIZE * 4) as usize];
+    let mut y = 0usize;
+    while y < GEM_SIZE as usize {
+        let mut x = 0usize;
+        while x < GEM_SIZE as usize {
+            let dx = (x as i32) * 2 - 7;
+            let dy = (y as i32) * 2 - 7;
+            let ax = if dx < 0 { -dx } else { dx };
+            let ay = if dy < 0 { -dy } else { dy };
+            let distance = ax + ay;
+            let index = (y * GEM_SIZE as usize + x) * 4;
+            if distance <= 7 {
+                let shade: u8 = match distance {
+                    0 | 1 => 255,
+                    2 | 3 => 235,
+                    4 | 5 => 210,
+                    _ => 180,
+                };
+                let alpha: u8 = if distance <= 5 { 255 } else { 200 };
+                data[index] = shade;
+                data[index + 1] = shade;
+                data[index + 2] = 255;
+                data[index + 3] = alpha;
+            }
+            x += 1;
+        }
+        y += 1;
+    }
+    data
+}
+
+const GEM_TEXTURE: [u8; (GEM_SIZE * GEM_SIZE * 4) as usize] = build_gem_texture();
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+fn rgba(color: [u8; 4]) -> [f32; 4] {
+    [
+        color[0] as f32 / 255.0,
+        color[1] as f32 / 255.0,
+        color[2] as f32 / 255.0,
+        color[3] as f32 / 255.0,
+    ]
+}
+
+fn write_pair(dst: &mut [u8], a: f32, b: f32) {
+    dst[0..4].copy_from_slice(&a.to_le_bytes());
+    dst[4..8].copy_from_slice(&b.to_le_bytes());
+}
+
+fn write_quad(dst: &mut [u8], values: [f32; 4]) {
+    for (index, value) in values.iter().enumerate() {
+        dst[index * 4..index * 4 + 4].copy_from_slice(&value.to_le_bytes());
+    }
+}
+
+fn floats(values: &[f32]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(values.len() * 4);
+    for value in values {
+        out.extend_from_slice(&value.to_le_bytes());
+    }
+    out
+}
+
+fn color_bytes(color: [u8; 4]) -> [f32; 4] {
+    rgba(color)
+}
+
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in bytes {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+fn write_fnv_hex(value: u64) -> u32 {
+    const HEX: [u8; 16] = *b"0123456789abcdef";
+    unsafe {
+        HASH_BUF[0] = b'0';
+        HASH_BUF[1] = b'x';
+        for index in 0..16 {
+            let shift = (15 - index) * 4;
+            HASH_BUF[2 + index] = HEX[((value >> shift) & 0xf) as usize];
+        }
+        HASH_LEN = 18;
+    }
+    18
+}
+
+fn write_sha_hex(digest: &[u8; 32]) -> u32 {
+    const HEX: [u8; 16] = *b"0123456789abcdef";
+    unsafe {
+        for (index, byte) in digest.iter().enumerate() {
+            HASH_BUF[index * 2] = HEX[(byte >> 4) as usize];
+            HASH_BUF[index * 2 + 1] = HEX[(byte & 0xf) as usize];
+        }
+        HASH_LEN = 64;
+    }
+    64
+}
+
+unsafe fn frame_mut(len: usize) -> &'static mut [u8] {
+    core::slice::from_raw_parts_mut(core::ptr::addr_of_mut!(FRAME).cast::<u8>(), len)
+}
+
+unsafe fn frame_ref(len: usize) -> &'static [u8] {
+    core::slice::from_raw_parts(core::ptr::addr_of!(FRAME).cast::<u8>(), len)
+}
+
+fn set_stats(before: Counters, after: Counters, instances: u64, parity: bool) {
+    unsafe {
+        let stats = &mut *core::ptr::addr_of_mut!(STATS);
+        stats[0] = after.draws.saturating_sub(before.draws) as f64;
+        stats[1] = instances as f64;
+        stats[2] = after.vertices.saturating_sub(before.vertices) as f64;
+        stats[3] = after.fragments.saturating_sub(before.fragments) as f64;
+        stats[4] = after
+            .texture_samples
+            .saturating_sub(before.texture_samples) as f64;
+        stats[5] = after.bytes_written.saturating_sub(before.bytes_written) as f64;
+        stats[6] = after
+            .simulated_cycles
+            .saturating_sub(before.simulated_cycles) as f64;
+        stats[7] = if parity { 1.0 } else { 0.0 };
+    }
+}
+
+fn clear_stats() {
+    unsafe {
+        let stats = &mut *core::ptr::addr_of_mut!(STATS);
+        for value in stats.iter_mut() {
+            *value = 0.0;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// SHA-256 (no allocation, adapted from poc/gles/tests/common/sha256.rs)
+// ---------------------------------------------------------------------------
+
+const SHA_K: [u32; 64] = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+fn sha256_compress(h: &mut [u32; 8], chunk: &[u8]) {
+    let mut w = [0u32; 64];
+    for i in 0..16 {
+        let base = i * 4;
+        w[i] = u32::from_be_bytes([
+            chunk[base],
+            chunk[base + 1],
+            chunk[base + 2],
+            chunk[base + 3],
+        ]);
+    }
+    for i in 16..64 {
+        let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+        let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+        w[i] = w[i - 16]
+            .wrapping_add(s0)
+            .wrapping_add(w[i - 7])
+            .wrapping_add(s1);
+    }
+
+    let mut a = h[0];
+    let mut b = h[1];
+    let mut c = h[2];
+    let mut d = h[3];
+    let mut e = h[4];
+    let mut f = h[5];
+    let mut g = h[6];
+    let mut hh = h[7];
+
+    for i in 0..64 {
+        let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+        let ch = (e & f) ^ (!e & g);
+        let temp1 = hh
+            .wrapping_add(s1)
+            .wrapping_add(ch)
+            .wrapping_add(SHA_K[i])
+            .wrapping_add(w[i]);
+        let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+        let maj = (a & b) ^ (a & c) ^ (b & c);
+        let temp2 = s0.wrapping_add(maj);
+
+        hh = g;
+        g = f;
+        f = e;
+        e = d.wrapping_add(temp1);
+        d = c;
+        c = b;
+        b = a;
+        a = temp1.wrapping_add(temp2);
+    }
+
+    h[0] = h[0].wrapping_add(a);
+    h[1] = h[1].wrapping_add(b);
+    h[2] = h[2].wrapping_add(c);
+    h[3] = h[3].wrapping_add(d);
+    h[4] = h[4].wrapping_add(e);
+    h[5] = h[5].wrapping_add(f);
+    h[6] = h[6].wrapping_add(g);
+    h[7] = h[7].wrapping_add(hh);
+}
+
+fn sha256(data: &[u8]) -> [u8; 32] {
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+
+    let mut offset = 0usize;
+    while offset + 64 <= data.len() {
+        sha256_compress(&mut h, &data[offset..offset + 64]);
+        offset += 64;
+    }
+
+    let remaining = data.len() - offset;
+    let mut tail = [0u8; 128];
+    tail[..remaining].copy_from_slice(&data[offset..]);
+    tail[remaining] = 0x80;
+    let blocks = if remaining < 56 { 1 } else { 2 };
+    let total = blocks * 64;
+    let bit_len = (data.len() as u64).wrapping_mul(8);
+    tail[total - 8..total].copy_from_slice(&bit_len.to_be_bytes());
+    for block in 0..blocks {
+        sha256_compress(&mut h, &tail[block * 64..block * 64 + 64]);
+    }
+
+    let mut out = [0u8; 32];
+    for (index, word) in h.iter().enumerate() {
+        out[index * 4..index * 4 + 4].copy_from_slice(&word.to_be_bytes());
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Reference scene (128x128, arm-rs gpu-device fixture)
+// ---------------------------------------------------------------------------
+
+struct RefScene {
+    ctx: Context,
+    solid: ProgramId,
+    textured: ProgramId,
+    buffer: BufferId,
+    solid_vao: VaoId,
+    tex_vao: VaoId,
+    gem: TextureId,
+}
+
+static mut REF_SCENE: Option<RefScene> = None;
+
+impl RefScene {
+    fn new() -> Result<Self, Error> {
+        let mut ctx = Context::new(128, 128)?;
+        let solid = ctx.create_program(BuiltinProgram::Solid);
+        let textured = ctx.create_program(BuiltinProgram::Textured);
+        let buffer = ctx.create_buffer();
+
+        let solid_vao = ctx.create_vao();
+        ctx.vertex_attrib(solid_vao, 0, buffer, 2, 24, 0, 0)?;
+        ctx.vertex_attrib(solid_vao, 3, buffer, 4, 24, 8, 0)?;
+
+        let tex_vao = ctx.create_vao();
+        ctx.vertex_attrib(tex_vao, 0, buffer, 2, 16, 0, 0)?;
+        ctx.vertex_attrib(tex_vao, 1, buffer, 2, 16, 8, 0)?;
+
+        let projection = ortho_pixels(128, 128);
+        ctx.use_program(solid)?;
+        ctx.uniform_mat4(Uniform::Mvp, &projection)?;
+        ctx.use_program(textured)?;
+        ctx.uniform_mat4(Uniform::Mvp, &projection)?;
+
+        let gem = ctx.create_texture_2d(GEM_SIZE, GEM_SIZE, Format::Rgba8);
+        ctx.texture_sub_image(gem, 0, 0, 0, 0, GEM_SIZE, GEM_SIZE, &GEM_TEXTURE)?;
+        ctx.sampler(gem, Filter::Nearest, Filter::Nearest, Wrap::ClampToEdge)?;
+        ctx.bind_texture(0, Some(gem))?;
+
+        ctx.set_viewport(0, 0, 128, 128)?;
+        ctx.set_scissor_test(false);
+        ctx.set_depth_test(false);
+        ctx.set_stencil_test(false);
+        ctx.set_blend(false);
+        ctx.bind_framebuffer(None)?;
+
+        Ok(Self {
+            ctx,
+            solid,
+            textured,
+            buffer,
+            solid_vao,
+            tex_vao,
+            gem,
+        })
+    }
+}
+
+fn ref_scene() -> Result<&'static mut RefScene, Error> {
+    unsafe {
+        let slot = &mut *core::ptr::addr_of_mut!(REF_SCENE);
+        if slot.is_none() {
+            *slot = Some(RefScene::new()?);
+        }
+        Ok(slot.as_mut().unwrap())
+    }
+}
+
+fn ref_draw_solid(
+    scene: &mut RefScene,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+    color: [u8; 4],
+    blend: bool,
+) -> Result<(), Error> {
+    let corners = [
+        (x, y),
+        (x + w, y),
+        (x, y + h),
+        (x + w, y),
+        (x + w, y + h),
+        (x, y + h),
+    ];
+    let color = rgba(color);
+    let mut data = [0u8; 6 * 24];
+    for (index, (px, py)) in corners.iter().enumerate() {
+        write_pair(&mut data[index * 24..], *px as f32, *py as f32);
+        write_quad(&mut data[index * 24 + 8..], color);
+    }
+
+    scene.ctx.buffer_data(scene.buffer, &data, Usage::Dynamic)?;
+    scene.ctx.use_program(scene.solid)?;
+    scene.ctx.bind_vao(scene.solid_vao)?;
+    scene.ctx.set_blend(blend);
+    if blend {
+        scene
+            .ctx
+            .blend_func(BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha);
+        scene.ctx.blend_equation(BlendEquation::Add);
+    }
+    let result = scene.ctx.draw_arrays(Mode::Triangles, 0, 6);
+    scene.ctx.set_blend(false);
+    result
+}
+
+fn ref_draw_sprite(
+    scene: &mut RefScene,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+    tint: [u8; 4],
+) -> Result<(), Error> {
+    let corners = [
+        (x, y, 0.0f32, 0.0f32),
+        (x + w, y, 1.0, 0.0),
+        (x, y + h, 0.0, 1.0),
+        (x + w, y, 1.0, 0.0),
+        (x + w, y + h, 1.0, 1.0),
+        (x, y + h, 0.0, 1.0),
+    ];
+    let mut data = [0u8; 6 * 16];
+    for (index, (px, py, u, v)) in corners.iter().enumerate() {
+        write_pair(&mut data[index * 16..], *px as f32, *py as f32);
+        write_pair(&mut data[index * 16 + 8..], *u, *v);
+    }
+
+    scene.ctx.buffer_data(scene.buffer, &data, Usage::Dynamic)?;
+    scene.ctx.use_program(scene.textured)?;
+    scene.ctx.bind_vao(scene.tex_vao)?;
+    scene.ctx.bind_texture(0, Some(scene.gem))?;
+    scene.ctx.uniform_vec4(Uniform::Color, rgba(tint))?;
+    scene
+        .ctx
+        .blend_func(BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha);
+    scene.ctx.blend_equation(BlendEquation::Add);
+    scene.ctx.set_blend(true);
+    let result = scene.ctx.draw_arrays(Mode::Triangles, 0, 6);
+    scene.ctx.set_blend(false);
+    result
+}
+
+fn render_reference() -> Result<bool, Error> {
+    let scene = ref_scene()?;
+    let before = scene.ctx.counters();
+
+    scene.ctx.bind_framebuffer(None)?;
+    scene.ctx.clear(
+        ClearMask::COLOR,
+        rgba([8, 10, 18, 255]),
+        1.0,
+        0,
+    )?;
+
+    ref_draw_solid(scene, 0, 0, 128, 16, [24, 120, 128, 255], false)?;
+    ref_draw_solid(scene, 8, 24, 52, 88, [32, 40, 56, 255], false)?;
+    ref_draw_solid(scene, 68, 24, 52, 88, [32, 40, 56, 255], false)?;
+    ref_draw_solid(scene, 16, 36, 36, 36, [220, 40, 180, 128], true)?;
+    ref_draw_sprite(scene, 48, 48, 32, 32, [255, 220, 120, 255])?;
+    ref_draw_solid(scene, 8, 104, 112, 8, [80, 90, 110, 255], false)?;
+
+    let len = 128 * 128 * 4;
+    unsafe {
+        scene
+            .ctx
+            .read_pixels(0, 0, 128, 128, frame_mut(len))?;
+        FRAME_LEN = len as u32;
+        FRAME_WIDTH = 128;
+        FRAME_HEIGHT = 128;
+    }
+
+    let hash = unsafe { fnv1a64(frame_ref(len)) };
+    write_fnv_hex(hash);
+    let after = scene.ctx.counters();
+    set_stats(before, after, 6, hash == REFERENCE_EXPECTED);
+    Ok(hash == REFERENCE_EXPECTED)
+}
+
+// ---------------------------------------------------------------------------
+// Checkers scene (1280x720, extracted from poc/gles Checkers replay)
+// ---------------------------------------------------------------------------
+
+const CHECKERS_WIDTH: u32 = 1280;
+const CHECKERS_HEIGHT: u32 = 720;
+const MOVES: [(u32, u32); 3] = [(2, 5), (3, 4), (4, 3)];
+
+struct CheckersScene {
+    ctx: Context,
+    solid: ProgramId,
+    sprite: ProgramId,
+    board_vao: VaoId,
+    sprite_vao: VaoId,
+    move_vao: VaoId,
+    sprite_offset: BufferId,
+    move_buffer: BufferId,
+}
+
+static mut CHECKERS_SCENE: Option<CheckersScene> = None;
+
+fn square_color(col: u32, row: u32) -> [u8; 4] {
+    if (col + row) % 2 == 0 {
+        [0xe0, 0xc0, 0x80, 0xff]
+    } else {
+        [0x60, 0x40, 0x20, 0xff]
+    }
+}
+
+fn make_instance_data() -> Vec<u8> {
+    let mut values = Vec::with_capacity(64 * 6);
+    for row in 0..8 {
+        for col in 0..8 {
+            values.push(col as f32 * 16.0);
+            values.push(row as f32 * 16.0);
+            let color = color_bytes(square_color(col, row));
+            values.extend_from_slice(&color);
+        }
+    }
+    floats(&values)
+}
+
+fn move_instance(col: u32, row: u32) -> Vec<u8> {
+    let mut values = Vec::with_capacity(6);
+    values.push(col as f32 * 16.0);
+    values.push(row as f32 * 16.0);
+    values.extend_from_slice(&color_bytes(square_color(col, row)));
+    floats(&values)
+}
+
+fn sprite_offset(col: u32, row: u32) -> Vec<u8> {
+    floats(&[col as f32 * 16.0, row as f32 * 16.0])
+}
+
+impl CheckersScene {
+    fn new() -> Result<Self, Error> {
+        let mut ctx = Context::new(CHECKERS_WIDTH, CHECKERS_HEIGHT)?;
+        ctx.set_viewport(0, 0, CHECKERS_WIDTH, CHECKERS_HEIGHT)?;
+
+        let quad = floats(&[
+            0.0, 0.0, 16.0, 0.0, 0.0, 16.0, // triangle 1
+            0.0, 16.0, 16.0, 0.0, 16.0, 16.0, // triangle 2
+        ]);
+        let quad_buffer = ctx.create_buffer();
+        ctx.buffer_data(quad_buffer, &quad, Usage::Static)?;
+
+        let instance_buffer = ctx.create_buffer();
+        ctx.buffer_data(instance_buffer, &make_instance_data(), Usage::Static)?;
+
+        let sprite_buffer = ctx.create_buffer();
+        ctx.buffer_data(
+            sprite_buffer,
+            &sprite_offset(MOVES[0].0, MOVES[0].1),
+            Usage::Dynamic,
+        )?;
+
+        let move_buffer = ctx.create_buffer();
+        ctx.buffer_data(move_buffer, &move_instance(0, 0), Usage::Dynamic)?;
+
+        let board_vao = ctx.create_vao();
+        ctx.vertex_attrib(board_vao, 0, quad_buffer, 2, 8, 0, 0)?;
+        ctx.vertex_attrib(board_vao, 2, instance_buffer, 2, 24, 0, 1)?;
+        ctx.vertex_attrib(board_vao, 3, instance_buffer, 4, 24, 8, 1)?;
+
+        let sprite_vao = ctx.create_vao();
+        ctx.vertex_attrib(sprite_vao, 0, quad_buffer, 2, 8, 0, 0)?;
+        ctx.vertex_attrib(sprite_vao, 1, quad_buffer, 2, 8, 0, 0)?;
+        ctx.vertex_attrib(sprite_vao, 2, sprite_buffer, 2, 8, 0, 1)?;
+
+        let move_vao = ctx.create_vao();
+        ctx.vertex_attrib(move_vao, 0, quad_buffer, 2, 8, 0, 0)?;
+        ctx.vertex_attrib(move_vao, 2, move_buffer, 2, 24, 0, 1)?;
+        ctx.vertex_attrib(move_vao, 3, move_buffer, 4, 24, 8, 1)?;
+
+        let projection = ortho_pixels(CHECKERS_WIDTH, CHECKERS_HEIGHT);
+        let solid = ctx.create_program(BuiltinProgram::Solid);
+        ctx.use_program(solid)?;
+        ctx.uniform_mat4(Uniform::Mvp, &projection)?;
+
+        let sprite = ctx.create_program(BuiltinProgram::Sprite);
+        ctx.use_program(sprite)?;
+        ctx.uniform_mat4(Uniform::Mvp, &projection)?;
+        ctx.uniform_vec4(Uniform::Color, color_bytes([0xc0, 0x30, 0x30, 0xff]))?;
+
+        ctx.set_blend(false);
+        ctx.set_depth_test(false);
+        ctx.set_stencil_test(false);
+        ctx.bind_framebuffer(None)?;
+
+        Ok(Self {
+            ctx,
+            solid,
+            sprite,
+            board_vao,
+            sprite_vao,
+            move_vao,
+            sprite_offset: sprite_buffer,
+            move_buffer,
+        })
+    }
+}
+
+fn checkers_scene() -> Result<&'static mut CheckersScene, Error> {
+    unsafe {
+        let slot = &mut *core::ptr::addr_of_mut!(CHECKERS_SCENE);
+        if slot.is_none() {
+            *slot = Some(CheckersScene::new()?);
+        }
+        Ok(slot.as_mut().unwrap())
+    }
+}
+
+fn checkers_draw_sprite(scene: &mut CheckersScene) -> Result<(), Error> {
+    scene.ctx.use_program(scene.sprite)?;
+    scene.ctx.bind_vao(scene.sprite_vao)?;
+    scene
+        .ctx
+        .draw_arrays_instanced(Mode::Triangles, 0, 6, 1)
+}
+
+fn render_checkers(frame: u32) -> Result<bool, Error> {
+    let scene = checkers_scene()?;
+    let before = scene.ctx.counters();
+
+    // Rebuild the exact replay state from tick 0 for every call. Objects are
+    // reused; only dynamic buffer contents change, so this stays allocation
+    // free after the scene is created once.
+    scene.ctx.buffer_data(
+        scene.sprite_offset,
+        &sprite_offset(MOVES[0].0, MOVES[0].1),
+        Usage::Dynamic,
+    )?;
+    scene
+        .ctx
+        .buffer_data(scene.move_buffer, &move_instance(0, 0), Usage::Dynamic)?;
+
+    scene.ctx.bind_framebuffer(None)?;
+    scene.ctx.clear(
+        ClearMask::COLOR,
+        rgba([0x10, 0x10, 0x10, 0xff]),
+        1.0,
+        0,
+    )?;
+
+    let mut instances = 0u64;
+
+    // Tick 0: board plus the sprite at the initial square.
+    scene.ctx.use_program(scene.solid)?;
+    scene.ctx.bind_vao(scene.board_vao)?;
+    scene
+        .ctx
+        .draw_arrays_instanced(Mode::Triangles, 0, 6, 64)?;
+    instances += 64;
+    checkers_draw_sprite(scene)?;
+    instances += 1;
+
+    if frame >= 1 {
+        // Tick 20: repaint the previous square, then place the sprite.
+        scene.ctx.buffer_data(
+            scene.move_buffer,
+            &move_instance(MOVES[0].0, MOVES[0].1),
+            Usage::Dynamic,
+        )?;
+        scene.ctx.use_program(scene.solid)?;
+        scene.ctx.bind_vao(scene.move_vao)?;
+        scene
+            .ctx
+            .draw_arrays_instanced(Mode::Triangles, 0, 6, 1)?;
+        instances += 1;
+        scene.ctx.buffer_data(
+            scene.sprite_offset,
+            &sprite_offset(MOVES[1].0, MOVES[1].1),
+            Usage::Dynamic,
+        )?;
+        checkers_draw_sprite(scene)?;
+        instances += 1;
+    }
+
+    if frame >= 2 {
+        // Tick 40: repaint again and move the sprite to its final square.
+        scene.ctx.buffer_data(
+            scene.move_buffer,
+            &move_instance(MOVES[1].0, MOVES[1].1),
+            Usage::Dynamic,
+        )?;
+        scene.ctx.use_program(scene.solid)?;
+        scene.ctx.bind_vao(scene.move_vao)?;
+        scene
+            .ctx
+            .draw_arrays_instanced(Mode::Triangles, 0, 6, 1)?;
+        instances += 1;
+        scene.ctx.buffer_data(
+            scene.sprite_offset,
+            &sprite_offset(MOVES[2].0, MOVES[2].1),
+            Usage::Dynamic,
+        )?;
+        checkers_draw_sprite(scene)?;
+        instances += 1;
+    }
+
+    let len = (CHECKERS_WIDTH as usize) * (CHECKERS_HEIGHT as usize) * 4;
+    unsafe {
+        scene
+            .ctx
+            .read_pixels(0, 0, CHECKERS_WIDTH, CHECKERS_HEIGHT, frame_mut(len))?;
+        FRAME_LEN = len as u32;
+        FRAME_WIDTH = CHECKERS_WIDTH;
+        FRAME_HEIGHT = CHECKERS_HEIGHT;
+    }
+
+    let digest = unsafe { sha256(frame_ref(len)) };
+    write_sha_hex(&digest);
+
+    // Frames 2 and 3 are intentionally identical: no commands occur between
+    // tick 40 and tick 600.
+    let expected_index = if frame == 0 {
+        0
+    } else if frame == 1 {
+        1
+    } else {
+        2
+    };
+    let parity = digest_hex_matches(&digest, CHECKERS_EXPECTED[expected_index]);
+
+    let after = scene.ctx.counters();
+    set_stats(before, after, instances, parity);
+    Ok(parity)
+}
+
+fn digest_hex_matches(digest: &[u8; 32], expected: &str) -> bool {
+    let bytes = expected.as_bytes();
+    if bytes.len() != 64 {
+        return false;
+    }
+    for index in 0..32 {
+        let hi = hex_nibble(bytes[index * 2]);
+        let lo = hex_nibble(bytes[index * 2 + 1]);
+        if hi != Some(digest[index] >> 4) || lo != Some(digest[index] & 0xf) {
+            return false;
+        }
+    }
+    true
+}
+
+fn hex_nibble(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Exported ABI
+// ---------------------------------------------------------------------------
+
+#[no_mangle]
+pub extern "C" fn gpu_abi_version() -> u32 {
+    ABI_VERSION
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_health() -> u32 {
+    unsafe { HEALTH }
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_last_error() -> u32 {
+    unsafe { LAST_ERROR }
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_reset() -> u32 {
+    unsafe {
+        HEALTH = 0;
+        LAST_ERROR = 0;
+        FRAME_LEN = 0;
+        FRAME_WIDTH = 0;
+        FRAME_HEIGHT = 0;
+        HASH_LEN = 0;
+    }
+    clear_stats();
+    0
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_run_reference() -> i32 {
+    unsafe {
+        HEALTH = 0;
+        LAST_ERROR = 0;
+    }
+    match render_reference() {
+        Ok(parity) => {
+            if !parity {
+                unsafe {
+                    HEALTH |= 2;
+                    LAST_ERROR = 2;
+                }
+            }
+            0
+        }
+        Err(_) => {
+            unsafe {
+                HEALTH |= 1;
+                LAST_ERROR = 5;
+            }
+            -1
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_run_checkers(frame: u32) -> i32 {
+    unsafe {
+        HEALTH = 0;
+        LAST_ERROR = 0;
+    }
+    if frame > 3 {
+        unsafe {
+            HEALTH |= 8;
+            LAST_ERROR = 4;
+        }
+        return -2;
+    }
+    match render_checkers(frame) {
+        Ok(parity) => {
+            if !parity {
+                unsafe {
+                    HEALTH |= 4;
+                    LAST_ERROR = 3;
+                }
+            }
+            0
+        }
+        Err(_) => {
+            unsafe {
+                HEALTH |= 1;
+                LAST_ERROR = 5;
+            }
+            -1
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_frame_ptr() -> *const u8 {
+    core::ptr::addr_of!(FRAME).cast::<u8>()
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_frame_len() -> u32 {
+    unsafe { FRAME_LEN }
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_frame_width() -> u32 {
+    unsafe { FRAME_WIDTH }
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_frame_height() -> u32 {
+    unsafe { FRAME_HEIGHT }
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_hash_ptr() -> *const u8 {
+    core::ptr::addr_of!(HASH_BUF).cast::<u8>()
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_hash_len() -> u32 {
+    unsafe { HASH_LEN }
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_stats_ptr() -> *const f64 {
+    core::ptr::addr_of!(STATS).cast::<f64>()
+}
+
+#[no_mangle]
+pub extern "C" fn gpu_stats_len() -> u32 {
+    8
+}
