@@ -2005,7 +2005,48 @@
 
   /* ── Panel wiring ───────────────────────────────────────────────────── */
 
+  function wireReadInfo() {
+    const button = $('#readInfoBtn');
+    const panel = $('#readInfoPanel');
+    if (!button || !panel) return;
+    const closeButton = $('[data-read-close]', panel);
+
+    function setOpen(open) {
+      if (open === !panel.hidden) return;
+      if (open) {
+        panel.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+        if (closeButton) closeButton.focus({ preventScroll: true });
+        else {
+          panel.setAttribute('tabindex', '-1');
+          panel.focus({ preventScroll: true });
+        }
+      } else {
+        panel.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        button.focus({ preventScroll: true });
+      }
+    }
+
+    button.addEventListener('click', () => setOpen(panel.hidden));
+    if (closeButton) closeButton.addEventListener('click', () => setOpen(false));
+
+    document.addEventListener('click', (event) => {
+      if (panel.hidden) return;
+      if (panel.contains(event.target) || button.contains(event.target)) return;
+      setOpen(false);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || panel.hidden) return;
+      event.preventDefault();
+      setOpen(false);
+    });
+  }
+
   function wirePanel() {
+    wireReadInfo();
+
     $$('.nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectScreen(btn.dataset.screen, { focusHeading: true });

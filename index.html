@@ -192,13 +192,29 @@
         <h1 id="quickstartTitle">Quickstart</h1>
         <p class="lead">A short guide to booting the device, reading the tests and interpreting the instruments.</p>
       </header>
-      <section class="group" aria-labelledby="readTitle">
-        <h2 class="group-title" id="readTitle">Reading a result</h2>
-        <div class="card read-card">
-          <div class="read-row"><span class="read-key">Not run</span><span>The selected workload has no result yet. A prior model's PASS is never borrowed.</span></div>
-          <div class="read-row"><span class="read-key">Running</span><span>Frames are being rendered and hashed. Controls are paused until the run finishes.</span></div>
-          <div class="read-row"><span class="read-key is-ok">Verified</span><span>The stated frames matched the pinned hashes. Open Evidence for hashes, timing and provenance.</span></div>
-          <div class="read-row"><span class="read-key is-bad">Failed</span><span>The result names the first mismatching frame. Evidence shows expected and observed values.</span></div>
+      <section class="group read-group" aria-labelledby="readTitle">
+        <div class="read-head">
+          <h2 class="group-title" id="readTitle">Reading a result</h2>
+          <button class="read-info-btn" id="readInfoBtn" type="button"
+            aria-label="How to read a result" aria-expanded="false"
+            aria-controls="readInfoPanel" title="How to read a result">
+            <span aria-hidden="true">i</span>
+          </button>
+        </div>
+        <div class="read-popover" id="readInfoPanel" role="dialog"
+          aria-labelledby="readInfoTitle" hidden>
+          <div class="read-popover-head">
+            <h3 id="readInfoTitle">How to read a result</h3>
+            <button class="read-popover-close" type="button" data-read-close aria-label="Close">
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div class="read-card">
+            <div class="read-row"><span class="read-key">Not run</span><span>The selected workload has no result yet. A prior model's PASS is never borrowed.</span></div>
+            <div class="read-row"><span class="read-key">Running</span><span>Frames are being rendered and hashed. Controls are paused until the run finishes.</span></div>
+            <div class="read-row"><span class="read-key is-ok">Verified</span><span>The stated frames matched the pinned hashes. Open Evidence for hashes, timing and provenance.</span></div>
+            <div class="read-row"><span class="read-key is-bad">Failed</span><span>The result names the first mismatching frame. Evidence shows expected and observed values.</span></div>
+          </div>
         </div>
       </section>
       <section class="group" aria-labelledby="pdfGroupTitle">
