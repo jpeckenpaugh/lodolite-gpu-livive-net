@@ -1,9 +1,8 @@
 # Model Spin — 3D animation and golden-frame initiative
 
-Status: **All four model spins are implemented, independently accepted, and
-wired into one top-of-Tests 3D Workloads card on `feature/model-spin`.** Gem
-spin is live on `main`; the four-model card and final 4-page Quickstart sync
-await merge/deploy. Panel version remains `0.1.0`.
+Status: **All four model spins are implemented, independently accepted, merged
+to `main`, and live at <https://lodolite-gpu.livive.net/?demo=model-spin> on
+2026-12-09.** The 4-page Quickstart is synced. Panel version remains `0.1.0`.
 
 Related: [`WEB_PANEL.md`](WEB_PANEL.md), [`gles-profile.md`](gles-profile.md),
 [`gles-glsl.md`](gles-glsl.md). The panel version remains `0.1.0`; this
@@ -230,7 +229,7 @@ the ARM appliance. The browser appliance still depends on B28d.
 | **A — asset ablation** | `gem_spin.bin` + `gem_spin.json`, palette, bounds, source hash | S0 | done |
 | **B — native golden** | `gem_spin` example, PNG frames, manifest, determinism/snapshot checks | A | done |
 | **C — web bridge/card** | `gpu_run_gem`, Gem spin card, 50/50 verification, canvas playback | B | done |
-| **D — docs/PDF** | 4-page Quickstart sync, 3D figure/section, screenshot refresh | all model spins | in progress |
+| **D — docs/PDF** | 4-page Quickstart sync, 3D figure/section, screenshot refresh | all model spins | done |
 | **E — all four models** | generic `model-spin` manifest and selector; NPU, Human, Buddha | C | done |
 
 S0 proved the 3D path with a trivial mesh before decimation or textures; that
@@ -263,6 +262,6 @@ de-risking worked.
 
 ## 9. Recommendation
 
-All four spins are accepted and integrated. The remaining work is one
-deliberate 4-page Quickstart sync, then merge/deploy. No new model work should
-start before that documentation pass closes.
+The model-spin initiative is complete: all four spins are accepted, merged and
+live, and the 4-page Quickstart is synced. Future 3D work should start from a
+new, named workload rather than extending this set speculatively.

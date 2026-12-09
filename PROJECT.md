@@ -108,11 +108,10 @@ absence of fake data. The live URL was verified after deployment.
 
 ## Model Spin (3D)
 
-The gem-spin trial is live on `main`. All four model spins are implemented,
-independently accepted, and integrated into one top-of-Tests 3D Workloads card
-on `feature/model-spin`; the final 4-page Quickstart sync and merge/deploy are
-pending. The plan and decisions are in [`docs/MODEL_SPIN.md`](docs/MODEL_SPIN.md);
-the panel version remains `0.1.0`.
+All four model spins are implemented, independently accepted, merged to `main`,
+and live at <https://lodolite-gpu.livive.net/?demo=model-spin> in one top-of-Tests
+3D Workloads card. The 4-page Quickstart is synced. The plan and decisions are in
+[`docs/MODEL_SPIN.md`](docs/MODEL_SPIN.md); the panel version remains `0.1.0`.
 
 | Asset | Triangles | Golden sequence |
 |---|---:|---|
@@ -126,6 +125,6 @@ the panel version remains `0.1.0`.
 | Native golden | 4 × 50 frames at 320×320; two-run determinism and frame-25 snapshot/restore per model |
 | Web card | one 3D Workloads card with 4-model picker, per-model 50/50 verification, play/pause, scrubber and golden toggle; wasm 302,951 bytes |
 | Gates | 200-frame wasm smoke (5,361 assertions); native/wasm/fixture hashes match; frame-count and sequence mismatches refuse PASS; out-of-range frame/model return negative |
-| Deferred | Quickstart PDF/3D figure intentionally not updated yet; single sync after all four model spins |
+| Quickstart | 4-page PDF synced with the 3D Workloads card, four-model contact sheet and manifest-derived build facts |
 
 No version bump; build metadata only.

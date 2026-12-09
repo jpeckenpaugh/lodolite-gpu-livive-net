@@ -44,7 +44,7 @@ white empty page
 |---|---|
 | **Boot** | white field, small mark, four checked steps, thin progress line |
 | **Device** | status pill, build/version, health, limits, primary actions, test cards |
-| **Tests** | visual cards: reference frame, Checkers parity; shared detail sheet |
+| **Tests** | 3D Workloads card (four model spins), Reference frame, Checkers parity; shared detail sheet |
 | **Instruments** | compute/coverage, traffic, velocity, parity; desktop rail, mobile flight strip |
 | **Quickstart** | embedded 4-page PDF + download; primary reference for new/returning visitors |
 | **About** | UI/hypervisor/ABI/renderer versions, wasm hash, toolchain chain, source links |
@@ -91,6 +91,13 @@ to boot if the schema or ABI does not match.
     "snapshot": false
   },
   "tests": [
+    { "id": "model-spin", "label": "3D Workloads", "kind": "spin", "frames": 50, "width": 320, "height": 320,
+      "models": [
+        { "id": "gem", "label": "Lodolite gem", "fixture": "fixtures/gem-spin/gem_spin.json", "framesDir": "fixtures/gem-spin/frames" },
+        { "id": "npu", "label": "NPU board", "fixture": "fixtures/npu-spin/npu_spin.json", "framesDir": "fixtures/npu-spin/frames" },
+        { "id": "human", "label": "Human-in-the-Loop", "fixture": "fixtures/human-spin/human_spin.json", "framesDir": "fixtures/human-spin/frames" },
+        { "id": "buddha", "label": "Digital Buddha", "fixture": "fixtures/buddha-spin/buddha_spin.json", "framesDir": "fixtures/buddha-spin/frames" }
+      ] },
     { "id": "reference", "label": "Reference frame", "expected": "0x09bf7db223e17525", "width": 128, "height": 128 },
     { "id": "checkers", "label": "Checkers parity", "expected": ["6c76c346...", "3836c929...", "0ae34bf7..."], "width": 1280, "height": 720 }
   ]
@@ -151,6 +158,9 @@ Real in the first iteration:
 - static page, committed wasm, committed manifest, no build at request time
 - boot sequence and health checks
 - Device screen with status, build, ABI, limits, source links
+- **3D Workloads**: four deterministic 50-frame spins (gem, NPU board,
+  Human-in-the-Loop, Digital Buddha), model selector, per-model 50/50
+  verification, playback, scrubber and golden toggle
 - **Reference frame** test: 128×128, FNV-1a 64 hash `0x09bf7db223e17525`
 - **Checkers parity** test: 1280×720, three pinned SHA-256 frame hashes
 - Instruments: coverage, traffic, velocity, parity, driven by real counters
@@ -171,7 +181,7 @@ linked for download.
 |---|---|
 | 1 | Cover: Lodolite GPU, URL, one-paragraph what it is, build/version |
 | 2 | Boot and Device panel screenshot; health/version/provenance explained |
-| 3 | Tests and instruments screenshot; how to read coverage/traffic/velocity/parity |
+| 3 | 3D Workloads + tests screenshot; four-model contact sheet; how to read overdraw/traffic/velocity/parity |
 | 4 | Configuration, About, source links, troubleshooting, next steps |
 
 Constraints:
@@ -200,6 +210,8 @@ headless Chrome; the PDF is committed so Pages needs no build.
 - Page loads white, runs the four boot checks, and reaches the Device panel.
 - `gpu_run_reference()` reports `0x09bf7db223e17525`.
 - Checkers frames report the three pinned fixture hashes.
+- 3D Workloads verifies all 50 frames for each of the four models and reports
+  50/50 per model.
 - Instruments update from real counters; virtual cycles and host wall time are
   visually separate.
 - The Quickstart tab embeds a 4-page PDF; the download link works.
