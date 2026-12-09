@@ -803,16 +803,18 @@
           'aria-expanded="false" aria-controls="evidence-' + escapeHtml(test.id) + '">View evidence</button>' +
         '<span class="meta" data-meta></span>' +
       '</div>' +
-      '<dl class="test-facts">' +
-        '<div><dt>Expected</dt><dd data-expected class="spin-expected">' +
-          escapeHtml(initial.expectedSequence || '—') + '</dd></div>' +
-        '<div><dt>Observed</dt><dd data-observed>—</dd></div>' +
-        '<div><dt>Host wall time <span class="dt-sub">whole run</span></dt><dd data-ms>—</dd></div>' +
-      '</dl>' +
-      '<dl class="counters" data-counters></dl>' +
       '<details class="detail" data-evidence id="evidence-' + escapeHtml(test.id) + '">' +
         '<summary>Evidence &amp; provenance</summary>' +
-        '<div class="detail-body" data-detail>No run yet.</div></details>';
+        '<div class="detail-body">' +
+          '<dl class="test-facts">' +
+            '<div><dt>Expected</dt><dd data-expected class="spin-expected">' +
+              escapeHtml(initial.expectedSequence || '—') + '</dd></div>' +
+            '<div><dt>Observed</dt><dd data-observed>—</dd></div>' +
+            '<div><dt>Host wall time <span class="dt-sub">whole run</span></dt><dd data-ms>—</dd></div>' +
+          '</dl>' +
+          '<dl class="counters" data-counters></dl>' +
+          '<div class="evidence-note" data-detail>No run yet.</div>' +
+        '</div></details>';
 
     const scaled = $('[data-scaled]', card);
     if (scaled) scaled.style.setProperty('--preview-base', (test.width || 320) + 'px');
@@ -986,17 +988,19 @@
           '<button class="evidence-btn" type="button" data-evidence-toggle ' +
             'aria-expanded="false" aria-controls="evidence-' + escapeHtml(test.id) + '">View evidence</button>' +
         '</div>' +
-        '<dl class="test-facts">' +
-          '<div><dt>Expected</dt><dd data-expected class="' +
-            (expected.length > 1 ? 'hash-list' : '') + '"></dd></div>' +
-          '<div><dt>Observed</dt><dd data-observed>—</dd></div>' +
-          '<div><dt>Host wall time <span class="dt-sub">' +
-            (test.id === 'checkers' ? '3 frames' : '1 frame') + '</span></dt><dd data-ms>—</dd></div>' +
-        '</dl>' +
-        '<dl class="counters" data-counters></dl>' +
         '<details class="detail" data-evidence id="evidence-' + escapeHtml(test.id) + '">' +
           '<summary>Evidence &amp; provenance</summary>' +
-          '<div class="detail-body" data-detail>No run yet.</div></details>';
+          '<div class="detail-body">' +
+            '<dl class="test-facts">' +
+              '<div><dt>Expected</dt><dd data-expected class="' +
+                (expected.length > 1 ? 'hash-list' : '') + '"></dd></div>' +
+              '<div><dt>Observed</dt><dd data-observed>—</dd></div>' +
+              '<div><dt>Host wall time <span class="dt-sub">' +
+                (test.id === 'checkers' ? '3 frames' : '1 frame') + '</span></dt><dd data-ms>—</dd></div>' +
+            '</dl>' +
+            '<dl class="counters" data-counters></dl>' +
+            '<div class="evidence-note" data-detail>No run yet.</div>' +
+          '</div></details>';
 
       const expectedEl = $('[data-expected]', card);
       const scaled = $('[data-scaled]', card);
@@ -1094,14 +1098,19 @@
       }
       syncEvidenceButton(card);
     });
-    card.evidence.addEventListener('toggle', () => syncEvidenceButton(card));
+    card.evidence.addEventListener('toggle', () => {
+      syncEvidenceButton(card);
+      const summary = $('summary', card.evidence);
+      // The closed summary is visually hidden, so do not strand focus on it.
+      if (!card.evidence.open && summary && summary.contains(document.activeElement)) {
+        card.evidenceBtn.focus({ preventScroll: false });
+      }
+    });
     card.evidence.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || !card.evidence.open) return;
       event.preventDefault();
       card.evidence.open = false;
-      const summary = $('summary', card.evidence);
-      if (summary) summary.focus({ preventScroll: false });
-      else card.evidenceBtn.focus({ preventScroll: false });
+      card.evidenceBtn.focus({ preventScroll: false });
       syncEvidenceButton(card);
     });
     syncEvidenceButton(card);
