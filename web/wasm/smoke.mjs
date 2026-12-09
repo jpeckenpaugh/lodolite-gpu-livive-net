@@ -37,6 +37,12 @@ const REQUIRED = [
   "gpu_reset",
   "gpu_run_reference",
   "gpu_run_checkers",
+  "gpu_checkers_session_begin",
+  "gpu_checkers_session_step",
+  "gpu_snapshot_store",
+  "gpu_snapshot_restore",
+  "gpu_snapshot_tick",
+  "gpu_snapshot_len",
   "gpu_run_spin",
   "gpu_spin_models",
   "gpu_spin_frames",
@@ -98,6 +104,25 @@ function readStats() {
   return Array.from(view);
 }
 
+// The snapshot slot is bridge-owned, so there is no export that mutates it.
+// Find LGLE headers in the exported memory to exercise the corrupt path.
+function snapshotCandidates() {
+  const view = Buffer.from(memory.buffer);
+  const header = Buffer.from([0x45, 0x4c, 0x47, 0x4c, 1, 0, 0, 0]);
+  const found = [];
+  let at = 0;
+  while ((at = view.indexOf(header, at)) >= 0) {
+    if (at + 20 <= view.length &&
+        view.readUInt32LE(at + 8) === 1280 &&
+        view.readUInt32LE(at + 12) === 720 &&
+        view.readUInt32LE(at + 16) === 4) {
+      found.push(at);
+    }
+    at += 1;
+  }
+  return found;
+}
+
 function checkFrame(width, height) {
   equal(exports.gpu_frame_width(), width, "frame width");
   equal(exports.gpu_frame_height(), height, "frame height");
@@ -144,9 +169,15 @@ console.log(`size: ${bytes.length} bytes, memory: ${memoryBytes} bytes`);
 equal(exports.gpu_abi_version(), 1, "ABI version");
 equal(exports.gpu_health(), 0, "initial health");
 equal(exports.gpu_last_error(), 0, "initial last error");
+equal(exports.gpu_snapshot_tick(), 0, "snapshot tick before store");
+equal(exports.gpu_snapshot_len(), 0, "snapshot length before store");
+let rc = exports.gpu_snapshot_restore();
+ok(rc !== 0, "restore without a snapshot fails");
+ok(exports.gpu_health() !== 0, "absent snapshot raises health");
+ok(exports.gpu_last_error() !== 0, "absent snapshot records an error");
 
 // --- Reference frame -------------------------------------------------------
-let rc = exports.gpu_run_reference();
+rc = exports.gpu_run_reference();
 equal(rc, 0, "gpu_run_reference return code");
 equal(exports.gpu_health(), 0, "reference health");
 equal(readHash(), REFERENCE_HASH, "reference FNV-1a hash");
@@ -176,6 +207,90 @@ rc = exports.gpu_run_checkers(3);
 equal(rc, 0, "gpu_run_checkers(3) return code");
 equal(readHash(), CHECKERS_HASHES[2], "checkers(3) tick600 hash");
 equal(readStats()[7], 1, "checkers(3): parity");
+
+// --- Snapshot / resume session drill ---------------------------------------
+rc = exports.gpu_checkers_session_begin();
+equal(rc, 0, "gpu_checkers_session_begin() return code");
+equal(exports.gpu_health(), 0, "session begin health");
+equal(readHash(), CHECKERS_HASHES[0], "session begin tick-0 SHA-256");
+checkFrame(1280, 720);
+stats = readStats();
+checkStats("session begin", stats, 65);
+const hash0 = readHash();
+
+rc = exports.gpu_checkers_session_step();
+equal(rc, 0, "session step to tick 20 return code");
+equal(readHash(), CHECKERS_HASHES[1], "session tick-20 SHA-256");
+stats = readStats();
+checkStats("session step 20", stats, 2);
+const hash20 = readHash();
+
+rc = exports.gpu_snapshot_store();
+equal(rc, 0, "gpu_snapshot_store() return code");
+equal(exports.gpu_snapshot_tick(), 20, "snapshot records tick 20");
+const snapshotLen = exports.gpu_snapshot_len();
+ok(snapshotLen > 8, "snapshot has a context header and payload");
+ok(snapshotLen < 12 * 1024 * 1024, "snapshot stays under 12 MiB");
+
+// Corrupt the live slot's magic in place, prove restore fails without moving
+// the session, then put the bytes back and prove the slot still restores.
+const candidates = snapshotCandidates();
+ok(candidates.length > 0, "snapshot header is present in exported memory");
+const liveOffset = candidates[candidates.length - 1];
+const savedHeader = Buffer.from(new Uint8Array(memory.buffer, liveOffset, 8));
+new Uint8Array(memory.buffer, liveOffset, 8).fill(0);
+rc = exports.gpu_snapshot_restore();
+ok(rc !== 0, "corrupt snapshot restore fails cleanly");
+equal(readHash(), hash20, "corrupt snapshot restore leaves the session untouched");
+new Uint8Array(memory.buffer, liveOffset, 8).set(savedHeader);
+equal(exports.gpu_snapshot_restore(), 0, "valid snapshot restores after corrupt test");
+equal(readHash(), hash20, "repaired snapshot restores the saved frame");
+
+rc = exports.gpu_checkers_session_step();
+equal(rc, 0, "session step to tick 40 after store return code");
+equal(readHash(), CHECKERS_HASHES[2], "forward continuation hash A");
+const hashA = readHash();
+
+rc = exports.gpu_snapshot_restore();
+equal(rc, 0, "gpu_snapshot_restore() return code");
+equal(exports.gpu_health(), 0, "restore health");
+equal(exports.gpu_snapshot_tick(), 20, "restored snapshot tick");
+equal(exports.gpu_snapshot_len(), snapshotLen, "restored snapshot length");
+equal(readHash(), hash20, "restore returns to the saved tick-20 frame");
+
+rc = exports.gpu_checkers_session_step();
+equal(rc, 0, "session step to tick 40 after restore return code");
+equal(readHash(), CHECKERS_HASHES[2], "restored continuation hash B");
+const hashB = readHash();
+equal(hashB, hashA, "forward and restored continuations agree");
+ok(hashB !== hash0, "restored continuation is not a tick-0 rebuild");
+ok(hashB !== hash20, "restored continuation is not the saved tick-20 frame");
+stats = readStats();
+checkStats("session step 40 after restore", stats, 2);
+console.log(`snapshot: saved tick ${exports.gpu_snapshot_tick()} · ${snapshotLen} bytes`);
+console.log(`snapshot: hash A ${hashA}`);
+console.log(`snapshot: hash B ${hashB}`);
+
+// A second complete drill must be deterministic and reuse the slot cleanly.
+equal(exports.gpu_checkers_session_begin(), 0, "second drill begin");
+equal(exports.gpu_checkers_session_step(), 0, "second drill step to tick 20");
+equal(exports.gpu_snapshot_store(), 0, "second drill store");
+equal(exports.gpu_checkers_session_step(), 0, "second drill step to tick 40");
+const hashA2 = readHash();
+equal(exports.gpu_snapshot_restore(), 0, "second drill restore");
+equal(exports.gpu_checkers_session_step(), 0, "second drill step after restore");
+const hashB2 = readHash();
+equal(hashA2, hashA, "second drill hash A is deterministic");
+equal(hashB2, hashB, "second drill hash B is deterministic");
+
+rc = exports.gpu_checkers_session_step();
+equal(rc, -3, "step past tick 40 is rejected");
+ok(exports.gpu_health() !== 0, "step past tick 40 raises health");
+ok(exports.gpu_last_error() !== 0, "step past tick 40 records an error");
+equal(readHash(), CHECKERS_HASHES[2], "rejected step leaves the frame untouched");
+rc = exports.gpu_snapshot_restore();
+equal(rc, 0, "snapshot survives a rejected step");
+equal(readHash(), hash20, "second restore returns to tick 20");
 
 // --- Model spins (gem, npu, human, buddha) ---------------------------------
 const MODELS = [

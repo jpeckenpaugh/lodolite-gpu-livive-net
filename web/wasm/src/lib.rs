@@ -9,7 +9,7 @@
 //!
 //! Unsafe use is confined to:
 //!
-//! * the bump allocator (one static arena, never freed),
+//! * the arena allocator (one static arena with a coalescing free list),
 //! * static `Option` slots for the two renderers,
 //! * creating slices over the static frame buffer,
 //! * returning raw pointers for the ABI.
@@ -34,45 +34,121 @@ use lodolite_gles::{
 /// Wire ABI version checked by the JavaScript hypervisor.
 pub const ABI_VERSION: u32 = 1;
 
-/// Arena for the two renderer contexts. Neither context is ever dropped, so a
-/// bump allocator is sufficient and bounded. 64 MiB covers the 1280x720
-/// surface/depth/stencil storage plus object and readback headroom.
+/// Arena for the renderer contexts and snapshot slot. 64 MiB covers the
+/// 1280x720 surface/depth/stencil storage, restore/snapshot transients and
+/// object/readback headroom. Freed blocks are coalesced and reused so repeated
+/// store/restore drills stay bounded.
 const ARENA_SIZE: usize = 64 * 1024 * 1024;
 
 /// Largest frame produced by either test.
 const MAX_FRAME_BYTES: usize = 1280 * 720 * 4;
 
-static mut ARENA: [u8; ARENA_SIZE] = [0; ARENA_SIZE];
-static mut ARENA_NEXT: usize = 0;
+const BLOCK_HEADER: usize = 16;
+const MIN_BLOCK: usize = BLOCK_HEADER + 16;
 
-struct BumpAllocator;
+#[repr(align(16))]
+struct Arena([u8; ARENA_SIZE]);
 
-unsafe impl GlobalAlloc for BumpAllocator {
+static mut ARENA: Arena = Arena([0; ARENA_SIZE]);
+
+#[repr(C)]
+struct BlockHeader {
+    size: usize,
+    next: *mut BlockHeader,
+}
+
+static mut FREE_LIST: *mut BlockHeader = core::ptr::null_mut();
+
+struct ArenaAllocator;
+
+unsafe fn arena_init() {
+    if !FREE_LIST.is_null() {
+        return;
+    }
+    let base = core::ptr::addr_of_mut!(ARENA.0).cast::<u8>();
+    let header = base.cast::<BlockHeader>();
+    (*header).size = ARENA_SIZE;
+    (*header).next = core::ptr::null_mut();
+    FREE_LIST = header;
+}
+
+unsafe impl GlobalAlloc for ArenaAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        let align = layout.align();
-        let start = match ARENA_NEXT.checked_add(align - 1) {
-            Some(value) => value & !(align - 1),
-            None => return core::ptr::null_mut(),
-        };
-        let end = match start.checked_add(layout.size()) {
-            Some(value) => value,
-            None => return core::ptr::null_mut(),
-        };
-        if end > ARENA_SIZE {
+        if layout.align() > 16 {
             return core::ptr::null_mut();
         }
-        ARENA_NEXT = end;
-        core::ptr::addr_of_mut!(ARENA).cast::<u8>().add(start)
+        arena_init();
+        let payload = layout.size().max(1);
+        let needed = match BLOCK_HEADER.checked_add(payload) {
+            Some(value) => (value + 15) & !15,
+            None => return core::ptr::null_mut(),
+        };
+        let mut prev: *mut BlockHeader = core::ptr::null_mut();
+        let mut current = FREE_LIST;
+        while !current.is_null() {
+            let size = (*current).size;
+            if size >= needed {
+                let remainder = size - needed;
+                let next = (*current).next;
+                if remainder >= MIN_BLOCK {
+                    let split = (current as *mut u8).add(needed).cast::<BlockHeader>();
+                    (*split).size = remainder;
+                    (*split).next = next;
+                    (*current).size = needed;
+                    if prev.is_null() {
+                        FREE_LIST = split;
+                    } else {
+                        (*prev).next = split;
+                    }
+                } else if prev.is_null() {
+                    FREE_LIST = next;
+                } else {
+                    (*prev).next = next;
+                }
+                return (current as *mut u8).add(BLOCK_HEADER);
+            }
+            prev = current;
+            current = (*current).next;
+        }
+        core::ptr::null_mut()
     }
 
-    unsafe fn dealloc(&self, _ptr: *mut u8, _layout: Layout) {
-        // Bump arena: individual allocations live for the module lifetime.
-        // Renderer objects are created once; frame hashing does not allocate.
+    unsafe fn dealloc(&self, ptr: *mut u8, _layout: Layout) {
+        if ptr.is_null() {
+            return;
+        }
+        let block = ptr.sub(BLOCK_HEADER).cast::<BlockHeader>();
+        let mut prev: *mut BlockHeader = core::ptr::null_mut();
+        let mut current = FREE_LIST;
+        while !current.is_null() && (current as usize) < (block as usize) {
+            prev = current;
+            current = (*current).next;
+        }
+        (*block).next = current;
+        if prev.is_null() {
+            FREE_LIST = block;
+        } else {
+            (*prev).next = block;
+        }
+
+        // Coalesce with the next free block, then with the previous one.
+        if !current.is_null()
+            && (block as usize).saturating_add((*block).size) == current as usize
+        {
+            (*block).size = (*block).size.saturating_add((*current).size);
+            (*block).next = (*current).next;
+        }
+        if !prev.is_null()
+            && (prev as usize).saturating_add((*prev).size) == block as usize
+        {
+            (*prev).size = (*prev).size.saturating_add((*block).size);
+            (*prev).next = (*block).next;
+        }
     }
 }
 
 #[global_allocator]
-static ALLOCATOR: BumpAllocator = BumpAllocator;
+static ALLOCATOR: ArenaAllocator = ArenaAllocator;
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
@@ -557,6 +633,15 @@ struct CheckersScene {
 
 static mut CHECKERS_SCENE: Option<CheckersScene> = None;
 
+/// Live Checkers session tick: 0, 20 or 40. The legacy `gpu_run_checkers`
+/// replay path does not read or write this state.
+static mut SESSION_TICK: u32 = 0;
+
+/// Bridge-owned snapshot slot. The bytes are a `lodolite_gles` context
+/// snapshot, not an ES API surface.
+static mut SNAPSHOT: Option<Vec<u8>> = None;
+static mut SNAPSHOT_TICK: u32 = 0;
+
 fn square_color(col: u32, row: u32) -> [u8; 4] {
     if (col + row) % 2 == 0 {
         [0xe0, 0xc0, 0x80, 0xff]
@@ -676,13 +761,9 @@ fn checkers_draw_sprite(scene: &mut CheckersScene) -> Result<(), Error> {
         .draw_arrays_instanced(Mode::Triangles, 0, 6, 1)
 }
 
-fn render_checkers(frame: u32) -> Result<bool, Error> {
-    let scene = checkers_scene()?;
-    let before = scene.ctx.counters();
-
-    // Rebuild the exact replay state from tick 0 for every call. Objects are
-    // reused; only dynamic buffer contents change, so this stays allocation
-    // free after the scene is created once.
+fn checkers_tick0(scene: &mut CheckersScene) -> Result<(), Error> {
+    // Objects are reused; only dynamic buffer contents change, so this stays
+    // allocation free after the scene is created once.
     scene.ctx.buffer_data(
         scene.sprite_offset,
         &sprite_offset(MOVES[0].0, MOVES[0].1),
@@ -700,62 +781,61 @@ fn render_checkers(frame: u32) -> Result<bool, Error> {
         0,
     )?;
 
-    let mut instances = 0u64;
-
     // Tick 0: board plus the sprite at the initial square.
     scene.ctx.use_program(scene.solid)?;
     scene.ctx.bind_vao(scene.board_vao)?;
     scene
         .ctx
         .draw_arrays_instanced(Mode::Triangles, 0, 6, 64)?;
-    instances += 64;
-    checkers_draw_sprite(scene)?;
-    instances += 1;
+    checkers_draw_sprite(scene)
+}
 
-    if frame >= 1 {
-        // Tick 20: repaint the previous square, then place the sprite.
-        scene.ctx.buffer_data(
-            scene.move_buffer,
-            &move_instance(MOVES[0].0, MOVES[0].1),
-            Usage::Dynamic,
-        )?;
-        scene.ctx.use_program(scene.solid)?;
-        scene.ctx.bind_vao(scene.move_vao)?;
-        scene
-            .ctx
-            .draw_arrays_instanced(Mode::Triangles, 0, 6, 1)?;
-        instances += 1;
-        scene.ctx.buffer_data(
-            scene.sprite_offset,
-            &sprite_offset(MOVES[1].0, MOVES[1].1),
-            Usage::Dynamic,
-        )?;
-        checkers_draw_sprite(scene)?;
-        instances += 1;
-    }
+fn checkers_step_20(scene: &mut CheckersScene) -> Result<(), Error> {
+    // Tick 20: repaint the previous square, then place the sprite.
+    scene.ctx.buffer_data(
+        scene.move_buffer,
+        &move_instance(MOVES[0].0, MOVES[0].1),
+        Usage::Dynamic,
+    )?;
+    scene.ctx.use_program(scene.solid)?;
+    scene.ctx.bind_vao(scene.move_vao)?;
+    scene
+        .ctx
+        .draw_arrays_instanced(Mode::Triangles, 0, 6, 1)?;
+    scene.ctx.buffer_data(
+        scene.sprite_offset,
+        &sprite_offset(MOVES[1].0, MOVES[1].1),
+        Usage::Dynamic,
+    )?;
+    checkers_draw_sprite(scene)
+}
 
-    if frame >= 2 {
-        // Tick 40: repaint again and move the sprite to its final square.
-        scene.ctx.buffer_data(
-            scene.move_buffer,
-            &move_instance(MOVES[1].0, MOVES[1].1),
-            Usage::Dynamic,
-        )?;
-        scene.ctx.use_program(scene.solid)?;
-        scene.ctx.bind_vao(scene.move_vao)?;
-        scene
-            .ctx
-            .draw_arrays_instanced(Mode::Triangles, 0, 6, 1)?;
-        instances += 1;
-        scene.ctx.buffer_data(
-            scene.sprite_offset,
-            &sprite_offset(MOVES[2].0, MOVES[2].1),
-            Usage::Dynamic,
-        )?;
-        checkers_draw_sprite(scene)?;
-        instances += 1;
-    }
+fn checkers_step_40(scene: &mut CheckersScene) -> Result<(), Error> {
+    // Tick 40: repaint again and move the sprite to its final square.
+    scene.ctx.buffer_data(
+        scene.move_buffer,
+        &move_instance(MOVES[1].0, MOVES[1].1),
+        Usage::Dynamic,
+    )?;
+    scene.ctx.use_program(scene.solid)?;
+    scene.ctx.bind_vao(scene.move_vao)?;
+    scene
+        .ctx
+        .draw_arrays_instanced(Mode::Triangles, 0, 6, 1)?;
+    scene.ctx.buffer_data(
+        scene.sprite_offset,
+        &sprite_offset(MOVES[2].0, MOVES[2].1),
+        Usage::Dynamic,
+    )?;
+    checkers_draw_sprite(scene)
+}
 
+fn checkers_readback(
+    scene: &mut CheckersScene,
+    before: Counters,
+    instances: u64,
+    expected_index: usize,
+) -> Result<bool, Error> {
     let len = (CHECKERS_WIDTH as usize) * (CHECKERS_HEIGHT as usize) * 4;
     unsafe {
         scene
@@ -769,6 +849,40 @@ fn render_checkers(frame: u32) -> Result<bool, Error> {
     let digest = unsafe { sha256(frame_ref(len)) };
     write_sha_hex(&digest);
 
+    let parity = digest_hex_matches(&digest, CHECKERS_EXPECTED[expected_index]);
+    let after = scene.ctx.counters();
+    set_stats(before, after, instances, parity);
+    Ok(parity)
+}
+
+fn checkers_expected_index(tick: u32) -> usize {
+    if tick == 0 {
+        0
+    } else if tick == 20 {
+        1
+    } else {
+        2
+    }
+}
+
+fn render_checkers(frame: u32) -> Result<bool, Error> {
+    let scene = checkers_scene()?;
+    let before = scene.ctx.counters();
+
+    // Rebuild the exact replay state from tick 0 for every call.
+    checkers_tick0(scene)?;
+    let mut instances = 65u64;
+
+    if frame >= 1 {
+        checkers_step_20(scene)?;
+        instances += 2;
+    }
+
+    if frame >= 2 {
+        checkers_step_40(scene)?;
+        instances += 2;
+    }
+
     // Frames 2 and 3 are intentionally identical: no commands occur between
     // tick 40 and tick 600.
     let expected_index = if frame == 0 {
@@ -778,11 +892,7 @@ fn render_checkers(frame: u32) -> Result<bool, Error> {
     } else {
         2
     };
-    let parity = digest_hex_matches(&digest, CHECKERS_EXPECTED[expected_index]);
-
-    let after = scene.ctx.counters();
-    set_stats(before, after, instances, parity);
-    Ok(parity)
+    checkers_readback(scene, before, instances, expected_index)
 }
 
 fn digest_hex_matches(digest: &[u8; 32], expected: &str) -> bool {
@@ -1277,6 +1387,9 @@ pub extern "C" fn gpu_reset() -> u32 {
         FRAME_WIDTH = 0;
         FRAME_HEIGHT = 0;
         HASH_LEN = 0;
+        SESSION_TICK = 0;
+        SNAPSHOT = None;
+        SNAPSHOT_TICK = 0;
     }
     clear_stats();
     0
@@ -1338,6 +1451,238 @@ pub extern "C" fn gpu_run_checkers(frame: u32) -> i32 {
             }
             -1
         }
+    }
+}
+
+/// Reset the Checkers session to tick 0 and publish its frame, hash and stats.
+#[no_mangle]
+pub extern "C" fn gpu_checkers_session_begin() -> i32 {
+    unsafe {
+        HEALTH = 0;
+        LAST_ERROR = 0;
+    }
+    let scene = match checkers_scene() {
+        Ok(scene) => scene,
+        Err(_) => {
+            unsafe {
+                HEALTH |= 1;
+                LAST_ERROR = 5;
+            }
+            return -1;
+        }
+    };
+    let before = scene.ctx.counters();
+    if checkers_tick0(scene).is_err() {
+        unsafe {
+            HEALTH |= 1;
+            LAST_ERROR = 5;
+        }
+        return -1;
+    }
+    unsafe {
+        SESSION_TICK = 0;
+    }
+    match checkers_readback(scene, before, 65, 0) {
+        Ok(parity) => {
+            if !parity {
+                unsafe {
+                    HEALTH |= 4;
+                    LAST_ERROR = 3;
+                }
+            }
+            0
+        }
+        Err(_) => {
+            unsafe {
+                HEALTH |= 1;
+                LAST_ERROR = 5;
+            }
+            -1
+        }
+    }
+}
+
+/// Advance the Checkers session by exactly one move: tick 0→20 or 20→40.
+///
+/// Returns 0 on success, -3 when the session is already at tick 40, and -1 for
+/// a render failure. A rejected step never wraps or replays from tick 0.
+#[no_mangle]
+pub extern "C" fn gpu_checkers_session_step() -> i32 {
+    unsafe {
+        HEALTH = 0;
+        LAST_ERROR = 0;
+    }
+    let tick = unsafe { SESSION_TICK };
+    if tick != 0 && tick != 20 {
+        unsafe {
+            HEALTH |= 8;
+            LAST_ERROR = 8;
+        }
+        return -3;
+    }
+    let scene = match checkers_scene() {
+        Ok(scene) => scene,
+        Err(_) => {
+            unsafe {
+                HEALTH |= 1;
+                LAST_ERROR = 5;
+            }
+            return -1;
+        }
+    };
+    let before = scene.ctx.counters();
+    let (result, next_tick, expected_index) = if tick == 0 {
+        (checkers_step_20(scene), 20, 1)
+    } else {
+        (checkers_step_40(scene), 40, 2)
+    };
+    if result.is_err() {
+        unsafe {
+            HEALTH |= 1;
+            LAST_ERROR = 5;
+        }
+        return -1;
+    }
+    match checkers_readback(scene, before, 2, expected_index) {
+        Ok(parity) => {
+            unsafe {
+                SESSION_TICK = next_tick;
+            }
+            if !parity {
+                unsafe {
+                    HEALTH |= 4;
+                    LAST_ERROR = 3;
+                }
+            }
+            0
+        }
+        Err(_) => {
+            unsafe {
+                HEALTH |= 1;
+                LAST_ERROR = 5;
+            }
+            -1
+        }
+    }
+}
+
+fn snapshot_header_ok(bytes: &[u8]) -> bool {
+    if bytes.len() < 8 {
+        return false;
+    }
+    let magic = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    let version = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+    magic == 0x4c47_4c45 && version == 1
+}
+
+/// Capture the current Checkers context into the bridge-owned snapshot slot.
+#[no_mangle]
+pub extern "C" fn gpu_snapshot_store() -> i32 {
+    unsafe {
+        HEALTH = 0;
+        LAST_ERROR = 0;
+    }
+    let scene = match checkers_scene() {
+        Ok(scene) => scene,
+        Err(_) => {
+            unsafe {
+                HEALTH |= 1;
+                LAST_ERROR = 5;
+            }
+            return -1;
+        }
+    };
+    let bytes = scene.ctx.snapshot();
+    if !snapshot_header_ok(&bytes) {
+        unsafe {
+            HEALTH |= 8;
+            LAST_ERROR = 9;
+        }
+        return -1;
+    }
+    unsafe {
+        SNAPSHOT = Some(bytes);
+        SNAPSHOT_TICK = SESSION_TICK;
+    }
+    0
+}
+
+/// Restore the saved snapshot into the Checkers context.
+///
+/// The context's `restore` validates the complete stream before replacing any
+/// live state, so an absent or corrupt snapshot leaves the session untouched.
+#[no_mangle]
+pub extern "C" fn gpu_snapshot_restore() -> i32 {
+    unsafe {
+        HEALTH = 0;
+        LAST_ERROR = 0;
+    }
+    let bytes = match unsafe {
+        let slot = &*core::ptr::addr_of!(SNAPSHOT);
+        slot.as_deref()
+    } {
+        Some(bytes) if snapshot_header_ok(bytes) => bytes,
+        _ => {
+            unsafe {
+                HEALTH |= 8;
+                LAST_ERROR = 9;
+            }
+            return -1;
+        }
+    };
+    let saved_tick = unsafe { SNAPSHOT_TICK };
+    if saved_tick != 0 && saved_tick != 20 && saved_tick != 40 {
+        unsafe {
+            HEALTH |= 8;
+            LAST_ERROR = 9;
+        }
+        return -1;
+    }
+    let scene = match checkers_scene() {
+        Ok(scene) => scene,
+        Err(_) => {
+            unsafe {
+                HEALTH |= 1;
+                LAST_ERROR = 5;
+            }
+            return -1;
+        }
+    };
+    let before = scene.ctx.counters();
+    if scene.ctx.restore(bytes).is_err() {
+        unsafe {
+            HEALTH |= 8;
+            LAST_ERROR = 9;
+        }
+        return -1;
+    }
+    unsafe {
+        SESSION_TICK = saved_tick;
+    }
+    match checkers_readback(scene, before, 0, checkers_expected_index(saved_tick)) {
+        Ok(_) => 0,
+        Err(_) => {
+            unsafe {
+                HEALTH |= 1;
+                LAST_ERROR = 5;
+            }
+            -1
+        }
+    }
+}
+
+/// Tick saved with the bridge-owned snapshot (0 when no snapshot is stored).
+#[no_mangle]
+pub extern "C" fn gpu_snapshot_tick() -> u32 {
+    unsafe { SNAPSHOT_TICK }
+}
+
+/// Byte length of the bridge-owned snapshot (0 when none is stored).
+#[no_mangle]
+pub extern "C" fn gpu_snapshot_len() -> u32 {
+    unsafe {
+        let slot = &*core::ptr::addr_of!(SNAPSHOT);
+        slot.as_ref().map(|bytes| bytes.len() as u32).unwrap_or(0)
     }
 }
 
