@@ -641,6 +641,7 @@ static mut SESSION_TICK: u32 = 0;
 /// snapshot, not an ES API surface.
 static mut SNAPSHOT: Option<Vec<u8>> = None;
 static mut SNAPSHOT_TICK: u32 = 0;
+static mut SNAPSHOT_DIGEST: [u8; 32] = [0; 32];
 
 fn square_color(col: u32, row: u32) -> [u8; 4] {
     if (col + row) % 2 == 0 {
@@ -1390,6 +1391,7 @@ pub extern "C" fn gpu_reset() -> u32 {
         SESSION_TICK = 0;
         SNAPSHOT = None;
         SNAPSHOT_TICK = 0;
+        SNAPSHOT_DIGEST = [0; 32];
     }
     clear_stats();
     0
@@ -1600,17 +1602,22 @@ pub extern "C" fn gpu_snapshot_store() -> i32 {
         }
         return -1;
     }
+    let digest = sha256(&bytes);
     unsafe {
         SNAPSHOT = Some(bytes);
         SNAPSHOT_TICK = SESSION_TICK;
+        SNAPSHOT_DIGEST = digest;
     }
     0
 }
 
 /// Restore the saved snapshot into the Checkers context.
 ///
-/// The context's `restore` validates the complete stream before replacing any
-/// live state, so an absent or corrupt snapshot leaves the session untouched.
+/// The magic/version header and the SHA-256 digest stored at capture time are
+/// checked first. Only then does the context's `restore` validate the complete
+/// stream, and it replaces live state only after that validation succeeds.
+/// Absent, header-corrupt or payload-corrupt snapshots leave the live frame,
+/// hash and session tick untouched.
 #[no_mangle]
 pub extern "C" fn gpu_snapshot_restore() -> i32 {
     unsafe {
@@ -1630,6 +1637,14 @@ pub extern "C" fn gpu_snapshot_restore() -> i32 {
             return -1;
         }
     };
+    let expected_digest = unsafe { SNAPSHOT_DIGEST };
+    if sha256(bytes) != expected_digest {
+        unsafe {
+            HEALTH |= 8;
+            LAST_ERROR = 9;
+        }
+        return -1;
+    }
     let saved_tick = unsafe { SNAPSHOT_TICK };
     if saved_tick != 0 && saved_tick != 20 && saved_tick != 40 {
         unsafe {

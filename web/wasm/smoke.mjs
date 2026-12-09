@@ -123,6 +123,23 @@ function snapshotCandidates() {
   return found;
 }
 
+function locateLiveSnapshot() {
+  const offsets = snapshotCandidates();
+  if (!offsets.length) return null;
+  const offset = offsets[offsets.length - 1];
+  const len = exports.gpu_snapshot_len();
+  if (offset + len > memory.buffer.byteLength) return null;
+  return {
+    offset,
+    bytes: Buffer.from(new Uint8Array(memory.buffer, offset, len)),
+  };
+}
+
+function frameBytes() {
+  return Buffer.from(new Uint8Array(
+    memory.buffer, exports.gpu_frame_ptr(), exports.gpu_frame_len()));
+}
+
 function checkFrame(width, height) {
   equal(exports.gpu_frame_width(), width, "frame width");
   equal(exports.gpu_frame_height(), height, "frame height");
@@ -234,17 +251,52 @@ ok(snapshotLen < 12 * 1024 * 1024, "snapshot stays under 12 MiB");
 
 // Corrupt the live slot's magic in place, prove restore fails without moving
 // the session, then put the bytes back and prove the slot still restores.
-const candidates = snapshotCandidates();
-ok(candidates.length > 0, "snapshot header is present in exported memory");
-const liveOffset = candidates[candidates.length - 1];
+const live = locateLiveSnapshot();
+ok(live !== null, "live snapshot slot is present in exported memory");
+if (!live) throw new Error("FAIL: cannot corrupt a missing live snapshot slot");
+const liveOffset = live.offset;
+const pristineSnapshot = live.bytes;
+
+// Header corruption: fail before any context work, then repair.
 const savedHeader = Buffer.from(new Uint8Array(memory.buffer, liveOffset, 8));
 new Uint8Array(memory.buffer, liveOffset, 8).fill(0);
-rc = exports.gpu_snapshot_restore();
-ok(rc !== 0, "corrupt snapshot restore fails cleanly");
-equal(readHash(), hash20, "corrupt snapshot restore leaves the session untouched");
+const headerCorruptRc = exports.gpu_snapshot_restore();
+ok(headerCorruptRc !== 0, "header-corrupt snapshot restore fails cleanly");
+equal(readHash(), hash20, "header-corrupt restore leaves the hash untouched");
+equal(exports.gpu_snapshot_tick(), 20, "header-corrupt restore leaves the saved tick");
 new Uint8Array(memory.buffer, liveOffset, 8).set(savedHeader);
-equal(exports.gpu_snapshot_restore(), 0, "valid snapshot restores after corrupt test");
+equal(exports.gpu_snapshot_restore(), 0, "valid snapshot restores after header repair");
 equal(readHash(), hash20, "repaired snapshot restores the saved frame");
+equal(exports.gpu_snapshot_tick(), 20, "repaired snapshot restores tick 20");
+console.log(`snapshot corruption: header offset ${liveOffset}, restore rc ${headerCorruptRc}`);
+
+// Payload corruption: flip one byte inside the default-framebuffer surface.
+// The header and structure remain valid, so only the digest can catch this.
+const payloadOffset = liveOffset + 2_000_000;
+ok(payloadOffset + 1 <= memory.buffer.byteLength, "payload corruption offset is in the snapshot");
+const frameBefore = frameBytes();
+const savedPayload = new Uint8Array(memory.buffer, payloadOffset, 1)[0];
+const corruptPayload = savedPayload ^ 0xff;
+new Uint8Array(memory.buffer, payloadOffset, 1)[0] = corruptPayload;
+const payloadCorruptRc = exports.gpu_snapshot_restore();
+ok(payloadCorruptRc !== 0, "payload-corrupt snapshot restore fails cleanly");
+equal(exports.gpu_last_error(), 9, "payload-corrupt restore records the snapshot error");
+equal(readHash(), hash20, "payload-corrupt restore leaves the hash untouched");
+equal(exports.gpu_snapshot_tick(), 20, "payload-corrupt restore leaves the saved tick");
+ok(frameBefore.equals(frameBytes()), "payload-corrupt restore leaves the live frame untouched");
+console.log(`snapshot corruption: payload offset ${payloadOffset}, byte ${savedPayload}→${corruptPayload}, ` +
+  `restore rc ${payloadCorruptRc}, hash unchanged, tick ${exports.gpu_snapshot_tick()}`);
+new Uint8Array(memory.buffer, payloadOffset, 1)[0] = savedPayload;
+equal(exports.gpu_snapshot_restore(), 0, "payload repair restores the saved snapshot");
+equal(readHash(), hash20, "payload-repaired snapshot restores tick-20 frame");
+equal(exports.gpu_snapshot_tick(), 20, "payload-repaired snapshot restores tick 20");
+
+// A fresh store from the just-restored tick-20 context is byte-identical.
+equal(exports.gpu_snapshot_store(), 0, "fresh store after restore return code");
+const fresh = locateLiveSnapshot();
+ok(fresh !== null && fresh.bytes.equals(pristineSnapshot),
+  "fresh store after restore is byte-identical");
+equal(exports.gpu_snapshot_tick(), 20, "fresh store keeps the saved tick");
 
 rc = exports.gpu_checkers_session_step();
 equal(rc, 0, "session step to tick 40 after store return code");
