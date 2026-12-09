@@ -106,6 +106,26 @@ and no external requests. The independent reviewer accepted the local panel on
 390 px layouts, the Quickstart PDF, recovery paths, CSP/network scope, and the
 absence of fake data. The live URL was verified after deployment.
 
+### Web CI gate
+
+The committed panel is gated on every push to `main` and every pull request by
+[`.github/workflows/web-panel.yml`](.github/workflows/web-panel.yml). The job
+verifies the deployed artifacts rather than rebuilding them: JavaScript syntax,
+`UI_VERSION`/`ui.minVersion` and manifest schema/ABI consistency, wasm magic and
+sha256 against `build.wasmSha256`, the four 50-frame fixture and sequence pins,
+local `index.html` assets, the 5,785-assertion smoke and the 4-page PDF. It
+checks out with `submodules: false` and needs no secrets.
+
+`sh web/build.sh --check` (byte-identical rebuild) and the 390 px browser check
+stay local-only: the committed wasm was produced with `rustc 1.99.1` and
+`wasm-opt 133`, and a headless mobile check needs a browser harness the workflow
+deliberately does not add.
+
+Evidence: hosted run `48256776675` on `de3285b` passed every step in 41 s; the
+log shows `submodules: false` and a `--no-recurse-submodules` fetch. The four
+merged `feature/*` branches were safe-deleted, leaving `main` as the only local
+branch. No version change.
+
 ## Model Spin (3D)
 
 All four model spins are implemented, independently accepted, merged to `main`,
