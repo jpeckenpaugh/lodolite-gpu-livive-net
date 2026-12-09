@@ -125,6 +125,7 @@ impl Context {
         let tex_matrix = program.tex_matrix;
         let uniform_color = program.color;
         let layer = program.layer;
+        let shader = program.shader.as_ref();
 
         let fbi = self.bound_framebuffer.0 as usize;
         let is_default = fbi == 0;
@@ -182,7 +183,8 @@ impl Context {
             }
         }
 
-        let needs_texture = matches!(kind, BuiltinProgram::Textured | BuiltinProgram::Blit);
+        let needs_texture = matches!(kind, BuiltinProgram::Textured | BuiltinProgram::Blit)
+            || shader.is_some_and(|program| program.has_sampler);
         let mut sampled_texture = usize::MAX;
         if needs_texture {
             let texture_id = self
@@ -271,8 +273,30 @@ impl Context {
                         let a1 = fetch_attribute(buffers, vao, 1, vertex, instance)?;
                         let a2 = fetch_attribute(buffers, vao, 2, vertex, instance)?;
                         let a3 = fetch_attribute(buffers, vao, 3, vertex, instance)?;
-                        let pixel = [a0[0] + a2[0], a0[1] + a2[1], 0.0, 1.0];
-                        let clip = mul4(&mvp, pixel);
+                        let (clip, v0, v1) = if let Some(shader) = shader {
+                            let result = shader
+                                .vertex
+                                .run_vertex(&shader.uniforms, &[a0, a1, a2, a3])?;
+                            (result.position, result.varyings[0], result.varyings[1])
+                        } else {
+                            let pixel = [a0[0] + a2[0], a0[1] + a2[1], 0.0, 1.0];
+                            let (v0, v1) = match kind {
+                                BuiltinProgram::Solid => {
+                                    let color = if has_attribute(vao, 3) {
+                                        a3
+                                    } else {
+                                        uniform_color
+                                    };
+                                    (color, [0.0; 4])
+                                }
+                                BuiltinProgram::Textured | BuiltinProgram::Blit => {
+                                    let uv = mul4(&tex_matrix, [a1[0], a1[1], 0.0, 1.0]);
+                                    ([uv[0], uv[1], 0.0, 1.0], uniform_color)
+                                }
+                                BuiltinProgram::Sprite => (a1, uniform_color),
+                            };
+                            (mul4(&mvp, pixel), v0, v1)
+                        };
                         if clip[3] == 0.0 || !clip[3].is_finite() {
                             return Err(Error::InvalidParameter);
                         }
@@ -285,21 +309,6 @@ impl Context {
                         let y = viewport[1] as f32
                             + (ndc_y * 0.5 + 0.5) * viewport[3] as f32;
                         let z = ndc_z * 0.5 + 0.5;
-                        let (v0, v1) = match kind {
-                            BuiltinProgram::Solid => {
-                                let color = if has_attribute(vao, 3) {
-                                    a3
-                                } else {
-                                    uniform_color
-                                };
-                                (color, [0.0; 4])
-                            }
-                            BuiltinProgram::Textured | BuiltinProgram::Blit => {
-                                let uv = mul4(&tex_matrix, [a1[0], a1[1], 0.0, 1.0]);
-                                ([uv[0], uv[1], 0.0, 1.0], uniform_color)
-                            }
-                            BuiltinProgram::Sprite => (a1, uniform_color),
-                        };
                         *slot = VertexOut { x, y, z, v0, v1 };
                     }
 
@@ -466,29 +475,49 @@ impl Context {
                             counters.fragments += 1;
                             counters.simulated_cycles += 2;
 
-                            let shaded = match kind {
-                                BuiltinProgram::Solid => Some(vary0),
-                                BuiltinProgram::Sprite => {
-                                    let ix = floor_i32(vary0[0]);
-                                    let iy = floor_i32(vary0[1]);
-                                    let dx = 2 * ix - 15;
-                                    let dy = 2 * iy - 15;
-                                    if dx * dx + dy * dy <= 100 {
-                                        Some(vary1)
-                                    } else {
-                                        None
+                            let shaded = if let Some(shader) = shader {
+                                let texture = if shader.has_sampler {
+                                    Some(&textures[sampled_texture])
+                                } else {
+                                    None
+                                };
+                                shader.fragment.run_fragment(
+                                    &shader.uniforms,
+                                    &[vary0, vary1],
+                                    layer,
+                                    texture,
+                                    &mut counters,
+                                )?
+                            } else {
+                                match kind {
+                                    BuiltinProgram::Solid => Some(vary0),
+                                    BuiltinProgram::Sprite => {
+                                        let ix = floor_i32(vary0[0]);
+                                        let iy = floor_i32(vary0[1]);
+                                        let dx = 2 * ix - 15;
+                                        let dy = 2 * iy - 15;
+                                        if dx * dx + dy * dy <= 100 {
+                                            Some(vary1)
+                                        } else {
+                                            None
+                                        }
                                     }
-                                }
-                                BuiltinProgram::Textured | BuiltinProgram::Blit => {
-                                    let texture = &textures[sampled_texture];
-                                    let texel =
-                                        sample(texture, vary0[0], vary0[1], layer, &mut counters)?;
-                                    Some([
-                                        texel[0] * vary1[0],
-                                        texel[1] * vary1[1],
-                                        texel[2] * vary1[2],
-                                        texel[3] * vary1[3],
-                                    ])
+                                    BuiltinProgram::Textured | BuiltinProgram::Blit => {
+                                        let texture = &textures[sampled_texture];
+                                        let texel = sample(
+                                            texture,
+                                            vary0[0],
+                                            vary0[1],
+                                            layer,
+                                            &mut counters,
+                                        )?;
+                                        Some([
+                                            texel[0] * vary1[0],
+                                            texel[1] * vary1[1],
+                                            texel[2] * vary1[2],
+                                            texel[3] * vary1[3],
+                                        ])
+                                    }
                                 }
                             };
                             let Some(source) = shaded else { continue };

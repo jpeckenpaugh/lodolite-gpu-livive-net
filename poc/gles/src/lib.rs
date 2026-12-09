@@ -16,7 +16,9 @@
 //! * Multi-render-target draws write the same shaded colour to every attached
 //!   colour buffer. Per-attachment fragment outputs are deferred.
 //! * Depth attachments are implicit per framebuffer, not textures.
-//! * R16F/RGBA16F storage and GLSL parsing are deferred to later milestones.
+//! * R16F/RGBA16F storage is deferred to later milestones. A restricted GLSL
+//!   ES 3.00 front end exists (see `docs/gles-glsl.md`); it is a workload
+//!   subset, not a general compiler or a conformance claim.
 //! * Floating point is f32 arithmetic with explicit operations; no FMA is used.
 //! * sRGB uses the exact piecewise IEC 61966-2-1 transfer function evaluated
 //!   with a locally-implemented `powf` (core `f32` math is unavailable in
@@ -28,6 +30,7 @@
 extern crate alloc;
 
 mod framebuffer;
+mod glsl;
 mod object;
 mod pipeline;
 mod program;
@@ -37,6 +40,7 @@ mod texture;
 pub mod compute;
 pub mod debug;
 
+pub use glsl::{GlslError, ShaderStage};
 pub use program::ortho_pixels;
 
 use alloc::vec;
@@ -217,8 +221,11 @@ impl Attachment {
     }
 }
 
-/// Built-in M0 programs. A GLSL front end is explicitly out of scope; these
-/// are a small fixed IR selected by enum.
+/// Built-in M0 programs. These are a small fixed IR selected by enum.
+///
+/// A restricted GLSL ES 3.00 subset is also available through
+/// [`Context::create_program_from_source`]; it compiles to a separate IR and
+/// leaves these fixed programs unchanged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuiltinProgram {
     /// Attribute 0 is position. Attribute 2 optionally adds a per-instance
@@ -1031,17 +1038,34 @@ impl Context {
 
         writer.u32(self.programs.len() as u32);
         for program in &self.programs {
-            writer.u8(program.kind.code());
-            for value in &program.mvp {
-                writer.f32(*value);
+            match &program.shader {
+                None => {
+                    writer.u8(program.kind.code());
+                    for value in &program.mvp {
+                        writer.f32(*value);
+                    }
+                    for value in &program.tex_matrix {
+                        writer.f32(*value);
+                    }
+                    for value in &program.color {
+                        writer.f32(*value);
+                    }
+                    writer.u32(program.layer);
+                }
+                Some(shader) => {
+                    // Source is serialised rather than bytecode so snapshots
+                    // remain readable; restore recompiles deterministically.
+                    writer.u8(4);
+                    writer.bytes(shader.vertex_source.as_bytes());
+                    writer.bytes(shader.fragment_source.as_bytes());
+                    for uniform in &shader.uniforms {
+                        if uniform.ty != glsl::types::Type::Sampler2D {
+                            write_shader_value(&mut writer, uniform.value);
+                        }
+                    }
+                    writer.u32(program.layer);
+                }
             }
-            for value in &program.tex_matrix {
-                writer.f32(*value);
-            }
-            for value in &program.color {
-                writer.f32(*value);
-            }
-            writer.u32(program.layer);
         }
 
         match self.bound_vao {
@@ -1322,7 +1346,26 @@ impl Context {
             return Err(Error::InvalidSnapshot);
         }
         for _ in 0..program_count {
-            let kind = BuiltinProgram::from_code(reader.u8()?)?;
+            let code = reader.u8()?;
+            if code == 4 {
+                let vertex_source = reader.string()?;
+                let fragment_source = reader.string()?;
+                let mut shader = glsl::compile_program(vertex_source, fragment_source)
+                    .map_err(|_| Error::InvalidSnapshot)?;
+                for uniform in shader.uniforms.iter_mut() {
+                    if uniform.ty == glsl::types::Type::Sampler2D {
+                        continue;
+                    }
+                    let value = read_shader_value(&mut reader, uniform.ty)?;
+                    uniform.value = value;
+                }
+                let layer = reader.u32()?;
+                let mut program = Program::new_shader(shader);
+                program.layer = layer;
+                programs.push(program);
+                continue;
+            }
+            let kind = BuiltinProgram::from_code(code)?;
             let mut mvp = [0.0f32; 16];
             for value in mvp.iter_mut() {
                 *value = reader.f32()?;
@@ -1342,6 +1385,7 @@ impl Context {
                 tex_matrix,
                 color,
                 layer,
+                shader: None,
             });
         }
 
@@ -1500,6 +1544,61 @@ pub(crate) fn usage_from_code(code: u8) -> Result<Usage, Error> {
     }
 }
 
+fn write_shader_value(writer: &mut Writer, value: glsl::Value) {
+    writer.u8(value.ty().code());
+    match value {
+        glsl::Value::Float(v) => writer.f32(v),
+        glsl::Value::Int(v) => writer.i32(v),
+        glsl::Value::Bool(v) => writer.u8(v as u8),
+        glsl::Value::Vec2(v) => {
+            writer.f32(v[0]);
+            writer.f32(v[1]);
+        }
+        glsl::Value::Vec3(v) => {
+            writer.f32(v[0]);
+            writer.f32(v[1]);
+            writer.f32(v[2]);
+        }
+        glsl::Value::Vec4(v) => {
+            for component in v {
+                writer.f32(component);
+            }
+        }
+        glsl::Value::Mat4(v) => {
+            for component in v {
+                writer.f32(component);
+            }
+        }
+        glsl::Value::Sampler => {}
+    }
+}
+
+fn read_shader_value(reader: &mut Reader<'_>, ty: glsl::types::Type) -> Result<glsl::Value, Error> {
+    if reader.u8()? != ty.code() {
+        return Err(Error::InvalidSnapshot);
+    }
+    Ok(match ty {
+        glsl::types::Type::Float => glsl::Value::Float(reader.f32()?),
+        glsl::types::Type::Int => glsl::Value::Int(reader.i32()?),
+        glsl::types::Type::Bool => glsl::Value::Bool(reader.u8()? != 0),
+        glsl::types::Type::Vec2 => glsl::Value::Vec2([reader.f32()?, reader.f32()?]),
+        glsl::types::Type::Vec3 => {
+            glsl::Value::Vec3([reader.f32()?, reader.f32()?, reader.f32()?])
+        }
+        glsl::types::Type::Vec4 => {
+            glsl::Value::Vec4([reader.f32()?, reader.f32()?, reader.f32()?, reader.f32()?])
+        }
+        glsl::types::Type::Mat4 => {
+            let mut value = [0.0f32; 16];
+            for component in value.iter_mut() {
+                *component = reader.f32()?;
+            }
+            glsl::Value::Mat4(value)
+        }
+        glsl::types::Type::Sampler2D => return Err(Error::InvalidSnapshot),
+    })
+}
+
 struct Writer {
     bytes: Vec<u8>,
 }
@@ -1576,6 +1675,10 @@ impl<'a> Reader<'a> {
     fn bytes(&mut self) -> Result<&'a [u8], Error> {
         let len = self.u32()? as usize;
         self.take(len)
+    }
+    fn string(&mut self) -> Result<&'a str, Error> {
+        let bytes = self.bytes()?;
+        core::str::from_utf8(bytes).map_err(|_| Error::InvalidSnapshot)
     }
 }
 

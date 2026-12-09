@@ -1,8 +1,10 @@
 //! Parameterised built-in programs and their uniform state.
 //!
-//! A GLSL front end is deliberately deferred; `BuiltinProgram` is the small
-//! static IR that the M0 workloads use.
+//! Built-ins remain a small static IR selected by `BuiltinProgram`. Programs
+//! created from source carry a compiled shader program and ignore the built-in
+//! fields; see `docs/gles-glsl.md`.
 
+use crate::glsl::{ShaderProgram, Value};
 use crate::{BuiltinProgram, Context, Error, Uniform};
 
 pub(crate) fn identity() -> [f32; 16] {
@@ -19,6 +21,9 @@ pub(crate) struct Program {
     pub(crate) tex_matrix: [f32; 16],
     pub(crate) color: [f32; 4],
     pub(crate) layer: u32,
+    /// Present for programs created with `create_program_from_source`; when
+    /// set, the built-in `kind` and matrix/colour fields are ignored.
+    pub(crate) shader: Option<ShaderProgram>,
 }
 
 impl Program {
@@ -29,6 +34,25 @@ impl Program {
             tex_matrix: identity(),
             color: [1.0, 1.0, 1.0, 1.0],
             layer: 0,
+            shader: None,
+        }
+    }
+
+    pub(crate) fn new_shader(shader: ShaderProgram) -> Self {
+        Program {
+            kind: BuiltinProgram::Solid,
+            mvp: identity(),
+            tex_matrix: identity(),
+            color: [1.0, 1.0, 1.0, 1.0],
+            layer: 0,
+            shader: Some(shader),
+        }
+    }
+
+    fn set_named_uniform(&mut self, name: &str, value: Value) -> bool {
+        match self.shader.as_mut() {
+            Some(shader) => shader.set_uniform(name, value),
+            None => false,
         }
     }
 }
@@ -38,6 +62,15 @@ impl Context {
     /// non-matrix slot (`Color` or `Layer`) has no effect.
     pub fn uniform_mat4(&mut self, name: Uniform, value: &[f32; 16]) -> Result<(), Error> {
         let program = self.bound_program_mut()?;
+        if program.shader.is_some() {
+            let uniform_name = match name {
+                Uniform::Mvp => "u_mvp",
+                Uniform::TextureMatrix => "u_tex_matrix",
+                Uniform::Color | Uniform::Layer => return Ok(()),
+            };
+            program.set_named_uniform(uniform_name, Value::Mat4(*value));
+            return Ok(());
+        }
         match name {
             Uniform::Mvp => program.mvp = *value,
             Uniform::TextureMatrix => program.tex_matrix = *value,
@@ -51,6 +84,21 @@ impl Context {
     /// matrix slot has no effect.
     pub fn uniform_vec4(&mut self, name: Uniform, value: [f32; 4]) -> Result<(), Error> {
         let program = self.bound_program_mut()?;
+        if program.shader.is_some() {
+            match name {
+                Uniform::Color => {
+                    program.set_named_uniform("u_color", Value::Vec4(value));
+                }
+                Uniform::Layer => {
+                    if !value[0].is_finite() || value[0] < 0.0 {
+                        return Err(Error::InvalidParameter);
+                    }
+                    program.layer = floor_to_u32(value[0]);
+                }
+                Uniform::Mvp | Uniform::TextureMatrix => {}
+            }
+            return Ok(());
+        }
         match name {
             Uniform::Color => program.color = value,
             Uniform::Layer => {

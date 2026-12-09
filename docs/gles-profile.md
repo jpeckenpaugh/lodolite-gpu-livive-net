@@ -1,7 +1,7 @@
 # Lodolite GLES profile — M0 to M3
 
-Status: **M0–M3 accepted by the PM after independent review.** Implemented on
-branch `feature/gles-profile`. This document is the PM dispatch contract for the
+Status: **M0–M3 accepted by the PM after independent review; M4 implemented on
+`feature/gles-glsl`.** This document is the PM dispatch contract for the
 OpenGL ES capability initiative. It is
 intentionally a *capability profile*, not an ES 3.2 conformance claim. "3.2.6" is
 a revision of the 3.2 specification; the feature set was frozen in 2015. We adopt
@@ -31,6 +31,7 @@ debug capability only where a named workload needs them.
 | M1b | Second named workload: 2D UI composite exercising FBO, texture arrays, sRGB, blend and stencil; cached-vs-redraw measurement | WebGL2-equivalent |
 | M2 | ES 3.1 compute: workgroups, SSBO, image store, deterministic reduction workload | Native / WebGPU track |
 | M3 | ES 3.2 debug output: synchronous messages, groups, labels, cumulative error flag; snapshot-stable | WebGL2-equivalent subset |
+| M4 | Restricted GLSL ES 3.00 front end: lexer/parser/typechecker/IR, `create_program_from_source`, deterministic diagnostics; built-ins unchanged | WebGL2-equivalent subset |
 
 ## Crate layout and ownership
 
@@ -195,6 +196,27 @@ is acceptable in place of a GLSL parser; the parser is explicitly deferred.
 - A replay test that asserts the exact ordered message log before and after a
   snapshot/restore, and that malformed snapshots are rejected without panic.
 
+## M4 acceptance (GLSL front end)
+
+- `poc/gles/src/glsl/`: lexer, parser, typed AST, IR compiler and interpreter
+  for the documented subset in [gles-glsl.md](gles-glsl.md). `#version 300 es`,
+  precision declarations, `in`/`out`/`uniform`/`const`, `float`/`int`/`bool`,
+  `vec2/3/4`, `mat4`, `sampler2D`, constructors, swizzles, arithmetic,
+  comparisons, `if`/`else`, assignment, `return`, `discard`, `texture()`,
+  `mat4 * vec4` and scalar broadcasting.
+- `Context::create_program_from_source(vertex, fragment)` returns
+  `Result<ProgramId, GlslError>` with stage/line/column diagnostics. Built-in
+  programs and their snapshot layout are unchanged; GLSL programs store source
+  and uniforms and recompile on restore.
+- `tests/glsl.rs`: compile-error cases, solid/textured/discard programs
+  matching the built-ins exactly, uniform upload, snapshot/restore, and a full
+  Checkers port that reproduces all three fixture hashes.
+- Out of scope: user functions, loops, arrays, structs, `switch`, `&&`/`||`,
+  ternary, compound/swizzle assignment, non-`mat4` matrices, integer/bool
+  vectors, MRT, derivatives/math built-ins, a general preprocessor.
+- No performance claim: the interpreter allocates a local-value vector per
+  stage execution; a benchmark against the built-ins is a later slice.
+
 ## Admission gate
 
 Before adding any further ES feature, record: the named workload, the measured
@@ -218,3 +240,6 @@ pixel/reference oracle. If neither exists, mark it deferred and remove it.
   host-dependent and previously measured as high as ~12x). The measured win is
   draw-call count, not host time.
 - Compute is native/WebGPU only; it is not a WebGL2 capability.
+- M4 GLSL is an IR interpreter, not a JIT or a conformance compiler. It
+  allocates a local-value vector per stage execution; no performance claim is
+  made against the built-in programs.
