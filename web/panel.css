@@ -732,7 +732,7 @@ a:hover { text-decoration: underline; }
 }
 .snapshot-summary > div {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
+  grid-template-columns: 118px minmax(0, 1fr);
   gap: 10px;
   padding: 8px 10px;
   border-top: .5px solid var(--hairline);
