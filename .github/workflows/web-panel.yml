@@ -164,6 +164,74 @@ jobs:
                           f"{model.get('id')}: manifest sequence matches fixture",
                       )
 
+          # Capability contract: web/panel.js treats these flags as boot gates,
+          # not decorative metadata. Keep this list and the handler map in sync
+          # with KNOWN_CAPABILITIES / CAPABILITY_HANDLERS in web/panel.js.
+          known_capabilities = [
+              "reference", "checkers", "gemSpin", "modelSpin",
+              "compute", "glsl", "snapshot",
+          ]
+          handler_exports = {
+              "reference": ["gpu_run_reference"],
+              "checkers": ["gpu_run_checkers"],
+              "gemSpin": ["gpu_run_gem", "gpu_gem_frames"],
+              "modelSpin": ["gpu_run_spin", "gpu_spin_models", "gpu_spin_frames"],
+              "compute": None,
+              "glsl": None,
+              "snapshot": None,
+          }
+
+          def capability_for_test(test):
+              test_id = test.get("id")
+              if test_id == "reference":
+                  return "reference"
+              if test_id == "checkers":
+                  return "checkers"
+              if test_id == "gem-spin":
+                  return "gemSpin"
+              if test_id == "model-spin" or test.get("kind") == "spin":
+                  return "modelSpin"
+              return None
+
+          capabilities = manifest.get("capabilities")
+          check(
+              isinstance(capabilities, dict),
+              f"manifest capabilities is an object ({type(capabilities).__name__})",
+          )
+          if not isinstance(capabilities, dict):
+              capabilities = {}
+          for flag in known_capabilities:
+              value = capabilities.get(flag, "<missing>")
+              check(
+                  isinstance(value, bool),
+                  f"capability {flag} is a boolean (observed {value!r})",
+              )
+          for test in tests:
+              flag = capability_for_test(test)
+              check(
+                  flag is not None,
+                  f"test {test.get('id')} maps to a known capability",
+              )
+              if flag is not None:
+                  check(
+                      capabilities.get(flag) is True,
+                      f"test {test.get('id')} has capability {flag} = true (observed {capabilities.get(flag)!r})",
+                  )
+          for flag in known_capabilities:
+              if capabilities.get(flag) is not True:
+                  continue
+              expected_exports = handler_exports.get(flag)
+              check(
+                  expected_exports is not None,
+                  f"capability {flag} = true has a handler in web/panel.js "
+                  f"(set {flag} false or add one)",
+              )
+              for export in expected_exports or []:
+                  check(
+                      "'" + export + "'" in panel,
+                      f"capability {flag} expects export {export} in web/panel.js",
+                  )
+
           # Every local asset index.html references must be committed.
           html = (root / "index.html").read_text(encoding="utf-8")
           for ref in re.findall(r'(?:src|href)="([^"]+)"', html):
