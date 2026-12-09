@@ -1,0 +1,430 @@
+{
+  "format": "LGSP",
+  "version": 1,
+  "source": {
+    "name": "Meshy_AI_Lodolite_NPU_is_a_Deterministic_zero_20261209_texture.glb",
+    "sha256": "59325ddfd18ffa2b36e8c62036742e4eb33a9d241a51321722f9f54c0807e9b3",
+    "size_bytes": 109462656,
+    "mesh": {
+      "vertices": 1860673,
+      "triangles": 3121790,
+      "bounds": {
+        "min": [
+          -0.9525150060653687,
+          -0.09192799776792526,
+          -0.9523860216140747
+        ],
+        "max": [
+          0.9514899849891663,
+          0.08725699782371521,
+          0.9514709711074829
+        ]
+      },
+      "welded_vertices": 1560451
+    }
+  },
+  "output": {
+    "bin": "npu_spin.bin",
+    "sha256": "3e1b949a795ac6f50ad989a14ddcf92469c0d092815b76c4acd27c7831ee49e3",
+    "size_bytes": 40912,
+    "vertices": 2358,
+    "indices": 2358,
+    "triangles": 786,
+    "bounds": {
+      "min": [
+        -0.9525150060653687,
+        -0.09192799776792526,
+        -0.9523860216140747
+      ],
+      "max": [
+        0.9514899849891663,
+        0.08725699782371521,
+        0.9514709711074829
+      ]
+    }
+  },
+  "reduction": {
+    "method": "welded heightfield ablation (raised die + carrier frame)",
+    "details": "source vertices welded at 1e-4 m; raised die plateau detected on a 64x64 max-height raster; the package is rebuilt as a closed mesh with a 16x16 die-top grid, a flat 16-segment carrier frame, die wall, package sides and bottom; the 16x16 grid deliberately aliases against the source's ~15x15 bump array so the array survives constant per-face colour",
+    "weld_tolerance": 0.0001,
+    "height_raster": 64,
+    "die_divisions": 16,
+    "die_bounds_min": [
+      -0.5360139142721891,
+      0.07595349848270416,
+      -0.535917304456234
+    ],
+    "die_bounds_max": [
+      0.5349888931959867,
+      0.08725699782371521,
+      0.5350022539496422
+    ],
+    "die_level": 0.08725699782371521,
+    "rim_level": 0.07595349848270416,
+    "bottom_level": -0.09192799776792526,
+    "tools": {
+      "python": "3.12.15",
+      "numpy": "2.5.5",
+      "trimesh": "5.2.2",
+      "scipy": "1.18.1",
+      "pillow": "13.0.0"
+    }
+  },
+  "color_bake": {
+    "base_color_texture": {
+      "embedded_jpeg": "2048x2048"
+    },
+    "source_sample": "bilinear base-colour sample at source-triangle UV centroid",
+    "face_assignment": "nearest source-triangle centroid in 3D at the face centroid",
+    "shading": "linear-light Lambert: c_linear * (ambient + diffuse * max(0, n\u00b7L)), then sRGB encode and quantise",
+    "light_direction": [
+      -0.33258003670190595,
+      0.617648639589254,
+      0.7126715072183699
+    ],
+    "ambient": 0.82,
+    "diffuse": 0.38,
+    "gamma": 2.2,
+    "palette_size": 48
+  },
+  "palette": [
+    [
+      25,
+      31,
+      38,
+      255
+    ],
+    [
+      29,
+      33,
+      39,
+      255
+    ],
+    [
+      30,
+      39,
+      47,
+      255
+    ],
+    [
+      33,
+      34,
+      38,
+      255
+    ],
+    [
+      34,
+      43,
+      51,
+      255
+    ],
+    [
+      36,
+      39,
+      45,
+      255
+    ],
+    [
+      41,
+      42,
+      46,
+      255
+    ],
+    [
+      43,
+      45,
+      49,
+      255
+    ],
+    [
+      43,
+      48,
+      53,
+      255
+    ],
+    [
+      45,
+      53,
+      59,
+      255
+    ],
+    [
+      53,
+      58,
+      62,
+      255
+    ],
+    [
+      59,
+      67,
+      72,
+      255
+    ],
+    [
+      60,
+      61,
+      63,
+      255
+    ],
+    [
+      74,
+      76,
+      75,
+      255
+    ],
+    [
+      82,
+      92,
+      94,
+      255
+    ],
+    [
+      101,
+      96,
+      92,
+      255
+    ],
+    [
+      104,
+      108,
+      108,
+      255
+    ],
+    [
+      110,
+      122,
+      126,
+      255
+    ],
+    [
+      118,
+      123,
+      126,
+      255
+    ],
+    [
+      124,
+      130,
+      134,
+      255
+    ],
+    [
+      126,
+      125,
+      122,
+      255
+    ],
+    [
+      127,
+      135,
+      137,
+      255
+    ],
+    [
+      128,
+      132,
+      134,
+      255
+    ],
+    [
+      129,
+      134,
+      138,
+      255
+    ],
+    [
+      129,
+      135,
+      138,
+      255
+    ],
+    [
+      131,
+      135,
+      139,
+      255
+    ],
+    [
+      133,
+      138,
+      142,
+      255
+    ],
+    [
+      133,
+      141,
+      145,
+      255
+    ],
+    [
+      134,
+      136,
+      136,
+      255
+    ],
+    [
+      134,
+      139,
+      142,
+      255
+    ],
+    [
+      135,
+      140,
+      144,
+      255
+    ],
+    [
+      136,
+      140,
+      141,
+      255
+    ],
+    [
+      136,
+      141,
+      145,
+      255
+    ],
+    [
+      136,
+      144,
+      146,
+      255
+    ],
+    [
+      137,
+      142,
+      145,
+      255
+    ],
+    [
+      139,
+      143,
+      146,
+      255
+    ],
+    [
+      139,
+      145,
+      147,
+      255
+    ],
+    [
+      143,
+      146,
+      144,
+      255
+    ],
+    [
+      145,
+      150,
+      152,
+      255
+    ],
+    [
+      153,
+      153,
+      149,
+      255
+    ],
+    [
+      157,
+      147,
+      139,
+      255
+    ],
+    [
+      157,
+      160,
+      154,
+      255
+    ],
+    [
+      169,
+      163,
+      155,
+      255
+    ],
+    [
+      172,
+      172,
+      165,
+      255
+    ],
+    [
+      182,
+      181,
+      169,
+      255
+    ],
+    [
+      185,
+      187,
+      177,
+      255
+    ],
+    [
+      199,
+      195,
+      185,
+      255
+    ],
+    [
+      229,
+      229,
+      219,
+      255
+    ]
+  ],
+  "frame": {
+    "width": 320,
+    "height": 320,
+    "background": [
+      8,
+      10,
+      18,
+      255
+    ]
+  },
+  "camera": {
+    "projection": "orthographic",
+    "position": [
+      1.918988,
+      3.715724,
+      2.740599
+    ],
+    "target": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "ortho_height": 2.9,
+    "yaw_deg": 35.0,
+    "pitch_deg": 48.0,
+    "distance": 5.0,
+    "convention": "right-handed look-at; +X right, +Y up, +Z toward viewer at yaw=0"
+  },
+  "animation": {
+    "frames": 50,
+    "fps": 10,
+    "duration_seconds": 5.0,
+    "spin_axis": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "angle_formula": "theta_i = 2*pi*i/50, i=0..49",
+    "rotation": "right-handed rotation about +Y before the camera view"
+  },
+  "frames": [],
+  "preview": {
+    "file": "preview.png",
+    "note": "static frame-0 inspection aid, not a golden frame"
+  }
+}
