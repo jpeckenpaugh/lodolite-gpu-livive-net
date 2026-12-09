@@ -108,9 +108,10 @@ absence of fake data. The live URL was verified after deployment.
 
 ## Gem Spin trial (3D)
 
-The first 3D model-spin trial is implemented on `feature/gem-spin` and was
-accepted by an independent reviewer on 2026-12-09. The plan and decisions are in
-[`docs/MODEL_SPIN.md`](docs/MODEL_SPIN.md); the panel version remains `0.1.0`.
+The first 3D model-spin trial is implemented, independently accepted, merged to
+`main`, and live at <https://lodolite-gpu.livive.net/?demo=gem-spin> on
+2026-12-09. The plan and decisions are in [`docs/MODEL_SPIN.md`](docs/MODEL_SPIN.md);
+the panel version remains `0.1.0`.
 
 | Surface | Evidence |
 |---|---|

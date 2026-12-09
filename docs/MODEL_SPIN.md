@@ -1,6 +1,7 @@
 # Model Spin — 3D animation and golden-frame initiative
 
-Status: **Trial v0 (gem spin) implemented and independently accepted
+Status: **Trial v0 (gem spin) implemented, independently accepted, merged to
+`main`, and live at <https://lodolite-gpu.livive.net/?demo=gem-spin> on
 2026-12-09.** Wave 2 (the other three models) is next. The Quickstart PDF is
 intentionally not updated yet; it will be synced once the model-spin work is
 complete. Panel version remains `0.1.0`.
