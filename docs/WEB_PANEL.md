@@ -1,7 +1,9 @@
 # Lodolite GPU web panel — UX and interface plan
 
 Status: **V1 (panel 0.1.0, ABI 1) implemented and independently accepted
-2026-12-08.** Live at <https://lodolite-gpu.livive.net/>.
+2026-12-08.** The V2 **Exposure** milestone M1 adds the Snapshot & resume
+Checkers drill to the live panel. Panel version remains `0.1.0`; ABI remains
+`1` with additive exports only. Live at <https://lodolite-gpu.livive.net/>.
 Owner: PM. Implementation split between a wasm-bridge owner, a frontend owner,
 and a documentation/PDF owner. Independent review completed before deployment.
 
@@ -44,7 +46,7 @@ white empty page
 |---|---|
 | **Boot** | white field, small mark, four checked steps, thin progress line |
 | **Device** | status pill, build/version, health, limits, primary actions, test cards |
-| **Tests** | workload tabs for 3D Workloads (four model spins), Reference frame and Checkers parity; one focused work area, verdict, evidence disclosure |
+| **Tests** | workload tabs for 3D Workloads (four model spins), Reference frame, Checkers parity and Snapshot & resume; one focused work area, verdict, evidence disclosure |
 | **Instruments** | compute/coverage, traffic, velocity, parity; desktop/wide-tablet rail, portrait/mobile flight strip |
 | **Quickstart** | embedded 4-page PDF + download, with on-demand "Reading a result" guidance; primary reference for new/returning visitors |
 | **About** | UI/hypervisor/ABI/renderer versions, wasm hash, toolchain chain, source links |
@@ -57,9 +59,9 @@ a segmented control on mobile and a narrow left rail on desktop.
 Tests is a workload-focused workbench rather than a stack of equally dense
 cards:
 
-- **Choose.** A three-way tab list (3D Workloads, Reference, Checkers) selects
-  one work area. Only the selected workload is visible; its model picker, frame,
-  playback, primary action and verdict stay together.
+- **Choose.** A four-way tab list (3D Workloads, Reference, Checkers,
+  Snapshot) selects one work area. Only the selected workload is visible; its
+  model picker, frame, playback, primary action and verdict stay together.
 - **Verdict.** A named state block precedes the evidence. States are `Ready`
   (neutral), `Running` (accent), `Verified` (green, text label plus check) and
   `Failed` (red, text label plus bang). Successful 3D reports
@@ -108,6 +110,32 @@ four verdict explanations are on demand:
   content. The info control and close button are at least 44 px on coarse
   pointers, and the open sheet has no horizontal overflow at 390 px.
 
+### 3.3 Snapshot & resume (V2 M1, 2026-12-09)
+
+The fourth Tests tab exercises real continuation state rather than a replay:
+
+1. `gpu_checkers_session_begin()` resets the Checkers scene to tick 0.
+2. One `gpu_checkers_session_step()` applies only the tick-20 move.
+3. `gpu_snapshot_store()` copies the live Checkers context into a
+   bridge-owned static slot.
+4. A second step reaches tick 40; its full-frame SHA-256 is **hash A**.
+5. `gpu_snapshot_restore()` restores the saved tick-20 context.
+6. A final step reaches tick 40 again; its hash is **hash B**.
+
+Both hashes must equal the pinned tick-40 fixture hash
+`0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3`.
+The card states that the restored continuation matched, and keeps the tick,
+both full hashes and the expected pin visible after the drill. Evidence adds
+the operation timeline, saved tick, snapshot byte length, host wall time and
+counters. The continuation also verifies the saved tick-20 frame after restore,
+so hash B cannot come from a tick-0 rebuild. `?demo=snapshot` opens Tests and
+runs the drill. The restored path is never a destructive control in production;
+absent/corrupt snapshot failures are covered by the wasm smoke gate.
+
+At phone width the four tabs use a two-row grid instead of shrinking labels.
+Hashes wrap with `overflow-wrap: anywhere`; neither the summary nor evidence
+introduces horizontal scrolling at 390 px.
+
 ## 4. Visual language
 
 - White / `#F2F2F7` grouped background, white cards, hairline separators.
@@ -133,13 +161,16 @@ panel requires `capabilities` to be an object whose known flags
 
 - a declared test requires its capability to be `true` (`reference` test →
   `reference`; `checkers` test → `checkers`; `model-spin` or any
-  `kind: "spin"` test → `modelSpin`); otherwise boot fails with
-  `CAPABILITY_MISMATCH`, naming the test and flag;
+  `kind: "spin"` test → `modelSpin`; `snapshot` or any `kind: "snapshot"` test
+  → `snapshot`); otherwise boot fails with `CAPABILITY_MISMATCH`, naming the
+  test and flag;
 - a capability that is `true` requires a handler and the exports this panel
   build uses (`gpu_run_reference`; `gpu_run_checkers`; `gpu_run_spin`,
-  `gpu_spin_models`, `gpu_spin_frames`; `gpu_run_gem`, `gpu_gem_frames`).
-  `compute`, `glsl` and `snapshot` have no handler, so setting them `true`
-  fails boot with `CAPABILITY_UNSUPPORTED` instead of being ignored.
+  `gpu_spin_models`, `gpu_spin_frames`; `gpu_run_gem`, `gpu_gem_frames`;
+  `gpu_checkers_session_begin`, `gpu_checkers_session_step`,
+  `gpu_snapshot_store`, `gpu_snapshot_restore`, `gpu_snapshot_tick`,
+  `gpu_snapshot_len`). `compute` and `glsl` have no handler, so setting them
+  `true` fails boot with `CAPABILITY_UNSUPPORTED` instead of being ignored.
 
 A missing or non-boolean known flag fails with `CAPABILITY_INVALID`. All three
 codes reuse the normal boot-failure recovery panel, including the offending
@@ -167,7 +198,7 @@ schema error first. Unknown flags are ignored; this introduces no new ABI.
     "gemSpin": true,
     "compute": false,
     "glsl": false,
-    "snapshot": false
+    "snapshot": true
   },
   "tests": [
     { "id": "model-spin", "label": "3D Workloads", "kind": "spin", "frames": 50, "width": 320, "height": 320,
@@ -178,7 +209,10 @@ schema error first. Unknown flags are ignored; this introduces no new ABI.
         { "id": "buddha", "label": "Digital Buddha", "fixture": "fixtures/buddha-spin/buddha_spin.json", "framesDir": "fixtures/buddha-spin/frames" }
       ] },
     { "id": "reference", "label": "Reference frame", "expected": "0x09bf7db223e17525", "width": 128, "height": 128 },
-    { "id": "checkers", "label": "Checkers parity", "expected": ["6c76c346...", "3836c929...", "0ae34bf7..."], "width": 1280, "height": 720 }
+    { "id": "checkers", "label": "Checkers parity", "expected": ["6c76c346...", "3836c929...", "0ae34bf7..."], "width": 1280, "height": 720 },
+    { "id": "snapshot", "label": "Snapshot & resume", "kind": "snapshot",
+      "expected": "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+      "width": 1280, "height": 720, "hash": "sha256" }
   ]
 }
 ```
@@ -195,6 +229,12 @@ gpu_last_error()         -> u32
 gpu_reset()              -> u32
 gpu_run_reference()      -> i32      render the 128x128 reference scene
 gpu_run_checkers(frame)  -> i32      frame 0 initial, 1 first, 2 second, 3 tick600
+gpu_checkers_session_begin() -> i32  reset Checkers session to tick 0
+gpu_checkers_session_step()  -> i32  advance one move: 0→20 or 20→40
+gpu_snapshot_store()     -> i32      capture Checkers context into the bridge slot
+gpu_snapshot_restore()   -> i32      restore the slot atomically; nonzero on invalid
+gpu_snapshot_tick()      -> u32      saved snapshot tick (20 in the drill)
+gpu_snapshot_len()       -> u32      saved snapshot byte length
 gpu_frame_ptr()          -> *const u8
 gpu_frame_len()          -> u32
 gpu_frame_width()        -> u32
@@ -251,8 +291,13 @@ Real in the first iteration:
 - About/provenance: UI, hypervisor, ABI, renderer commit, wasm SHA-256,
   rustc/cargo/wasm-opt, source links
 
-Not in V1: compute/GLSL cards, snapshot/restore UI, multi-build selector,
-native/remote transport, dark mode.
+Not in V1: compute/GLSL cards, multi-build selector, native/remote transport,
+dark mode. Snapshot/restore was also out of V1; V2 M1 now ships the Checkers
+session drill described in §3.3.
+
+V2 M1 (implemented): `capabilities.snapshot = true`, six additive exports,
+the fourth Tests card, and `?demo=snapshot`. It does not change the panel
+version or ABI number.
 
 ## 7. Quickstart PDF
 
@@ -297,6 +342,9 @@ again through the same workflow after any material UI change.
 - Page loads white, runs the four boot checks, and reaches the Device panel.
 - `gpu_run_reference()` reports `0x09bf7db223e17525`.
 - Checkers frames report the three pinned fixture hashes.
+- The Snapshot & resume card stores at tick 20, reports tick-40 hash A and hash
+  B both equal to the pinned continuation, and survives a second drill and a
+  corrupt/absent restore failure without moving the live session.
 - 3D Workloads verifies all 50 frames for each of the four models and reports
   50/50 per model; background alpha is 0, model alpha is 255, and the
   checkerboard is a viewer aid.
@@ -324,7 +372,7 @@ locally.
 
 ## 11. Later phases
 
-- **V2:** compute and GLSL test cards, snapshot/restore, feature flags,
-  diagnostics sheet.
+- **V2:** compute and GLSL test cards, feature flags, diagnostics sheet.
+  Snapshot/restore landed in M1; the remaining V2 work is the other cards.
 - **V3:** manifest-driven build selector and transport abstraction
   (`wasm` / native appliance / remote), cross-build parity.

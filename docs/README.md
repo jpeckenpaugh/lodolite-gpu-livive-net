@@ -28,20 +28,25 @@ efforts:
 ## Current state (2026-12-09)
 
 - **GLES M0–M4 accepted** on `main`; `poc/gles` is `no_std` + `alloc`, forbids
-  `unsafe`, no external production deps. **63 tests**, clippy clean.
-- **Web panel V1 is live:** <https://lodolite-gpu.livive.net/>.
+  `unsafe`, no external production deps. **70 workspace tests**, clippy clean.
+- **Web panel V1 is live; V2 M1 adds Snapshot & resume:**
+  <https://lodolite-gpu.livive.net/>.
   - Manifest capability flags are enforced at boot: the panel refuses to render
     if a declared test lacks its enabled flag (`CAPABILITY_MISMATCH`) or a
     `true` flag has no handler (`CAPABILITY_UNSUPPORTED`); see the Web exposure
     section of `docs/gles-es32-matrix.md`.
   - panel `0.1.0`, harness contract `lodolite.gpu.harness/1`, ABI `1`
-  - build `wasm-20261209-060654`, wasm **302,935 bytes**, sha256
-    `148965c941b2412b5064b4d45615f6ddd1713406ca4604fa82a8f8d99ecb5c71`
+  - build `wasm-20261209-210830`, wasm **321,187 bytes**, sha256
+    `74b4651c61225fc87c9f7ce5b3c432fe9645e52c538b4d8f1669240511ff407e`
   - **3D Workloads** leads Tests: four 50-frame spins, transparent
     `(0,0,0,0)` background, checkerboard viewer matte, per-model 50/50
     verification.
   - Reference frame (FNV-1a 64 `0x09bf7db223e17525`) and Checkers parity remain
     opaque baseline checks below the 3D card.
+  - **Snapshot & resume** is the fourth Tests card: Begin → tick 20 → Store →
+    tick 40 hash A → Restore → tick 40 hash B, both pinned to
+    `0ae34bf7…67a3`; `?demo=snapshot`. Six additive exports, no ABI or panel
+    version change.
   - 4-page Quickstart PDF synced and embedded in the Quickstart tab.
 - **3D assets** (goldens are native GPU golden masters; independently verified
   by `tools/spin-oracle`):
@@ -77,12 +82,12 @@ tools/spin-oracle/run.sh --model all --frame all --check \
 
 # Web build, smoke and PDF
 sh web/build.sh
-node web/wasm/smoke.mjs          # 5,785 assertions, 4 x 50 spin frames
+node web/wasm/smoke.mjs          # 5,891 assertions, 4 x 50 spin frames + snapshot
 sh web/build.sh --check
 sh web/quickstart.sh             # regenerates screenshots + 4-page PDF
 
 # Local panel UX/behaviour checks (headless Chrome, not CI)
-sh tools/ux-verify/run.sh        # 149 assertions; OUT=... keeps captures
+sh tools/ux-verify/run.sh        # 171 assertions; OUT=... keeps captures
 
 # Local panel
 python3 -m http.server 8000
@@ -102,8 +107,9 @@ Deploy is a push to `main`; GitHub Pages serves `main` root at
   50 PNG goldens, preview and README.
 - `web/manifest.json` — live build, capabilities, tests and model sequence pins.
 - `poc/gles/tests/` — M0 through GLSL and the 3D smoke/gem regressions.
-- `web/wasm/smoke.mjs` — wasm ABI, hashes, alpha and 200-frame spin gate.
-- `tools/ux-verify/` — local headless-Chrome UX/behaviour checks (149
+- `web/wasm/smoke.mjs` — wasm ABI, hashes, alpha, 200-frame spin gate and the
+  snapshot store/restore drill (including corrupt and absent restore).
+- `tools/ux-verify/` — local headless-Chrome UX/behaviour checks (171
   assertions); not a CI gate.
 - `reports/ux-2026-12-09/` — the 2026-12-09 UX pass captures and `results.json`.
 
@@ -130,7 +136,7 @@ Deploy is a push to `main`; GitHub Pages serves `main` root at
 
 - 3D Workloads are the current top card; compute and GLSL test cards are still
   not exposed in the panel.
-- Snapshot/restore UI, diagnostics/debug-message sheet.
+- Diagnostics/debug-message sheet.
 - Browser/full WebGPU compute path; the compute tier is native/WebGPU only.
 - ARM appliance browser GPU (B28d).
 - Legacy `gem_spin.rs`/`tests/gem_spin.rs` overlap with the generic
@@ -147,9 +153,9 @@ evidence; read them after the canonical docs and obey their trust order.
 
 ## Next candidates
 
-1. V2 panel: Compute, GLSL and snapshot cards.
+1. V2 panel: Compute and GLSL cards (Snapshot & resume landed in M1).
 2. Web CI/parity gate — **done** in `.github/workflows/web-panel.yml`
-   (committed wasm hash, 5,785-assertion smoke, PDF page count, version guard).
+   (committed wasm hash, 5,891-assertion smoke, PDF page count, version guard).
    Byte-identical rebuild and the 390 px browser check remain local-only.
 3. B28d browser GPU appliance.
 4. Performance report / benchmark baseline for the software GPU.

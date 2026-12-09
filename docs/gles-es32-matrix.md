@@ -11,7 +11,8 @@ for the Lodolite workloads and covered by at least one named test”, not as
 - Date: 2026-12-09
 - Commit described: `d599520` for the feature rows; the evidence-gap tests and
   row-status updates are in `31f90ac` (`main`). The capability boot contract
-  in the Web exposure section was enforced in `75ad263` (`main`).
+  in the Web exposure section was enforced in `75ad263` (`main`). V2 M1 added
+  the bridge-scoped Checkers snapshot/restore surface described below.
 - Method: statuses were derived by reading `poc/gles/src`, `poc/gles/tests` and
   the named docs at this commit. The evidence-gap tests were run with
   `cargo test --workspace --locked --offline`; the cited tests are named below.
@@ -172,9 +173,12 @@ panel exposes the feature: `WebGL2-equiv` (M0/M1/M3 workload classes),
 
 ## Web exposure
 
-The panel does not surface the GLES API. There is no wasm export for creating
-contexts, binding buffers, compiling shaders or restoring snapshots. The host
-can only run the fixed workloads that the bridge embeds.
+The panel does not surface the general GLES API. There is no wasm export for
+creating contexts, binding buffers, compiling shaders or choosing an arbitrary
+snapshot stream. The host can only run the fixed workloads that the bridge
+embeds. V2 M1 adds one narrow exception: the bridge can snapshot and restore
+its own fixed Checkers context through `gpu_snapshot_store` and
+`gpu_snapshot_restore`; the byte stream is not caller-supplied.
 
 `web/manifest.json:25-33` declares the capability flags:
 
@@ -186,13 +190,14 @@ can only run the fixed workloads that the bridge embeds.
 | `modelSpin` | `true` | four 50-frame model spins (`gpu_run_spin`) |
 | `compute` | `false` | M2 compute is native/WebGPU only; no wasm export |
 | `glsl` | `false` | no source-compilation entry point in the bridge |
-| `snapshot` | `false` | no snapshot/restore export |
+| `snapshot` | `true` | bridge-scoped Checkers session store/restore (`gpu_snapshot_*`) |
 
-The wasm exports listed in `web/README.md:50-57` confirm this: they are
-`gpu_run_reference`, `gpu_run_checkers`, `gpu_run_spin`/`gpu_run_gem`, the
-spin-model/frame metadata and frame/hash/stats pointers. There is no
-`gpu_create_context`, `gpu_create_program_from_source`, `gpu_dispatch` or
-`gpu_snapshot`.
+The wasm exports listed in `web/README.md:50-57` plus the V2 M1 additions are
+`gpu_run_reference`, `gpu_run_checkers`, `gpu_checkers_session_begin`,
+`gpu_checkers_session_step`, `gpu_snapshot_store`, `gpu_snapshot_restore`,
+`gpu_snapshot_tick`, `gpu_snapshot_len`, `gpu_run_spin`/`gpu_run_gem`, the
+spin-model/frame metadata and frame/hash/stats pointers. There is still no
+`gpu_create_context`, `gpu_create_program_from_source` or `gpu_dispatch`.
 
 These flags gate boot rather than decorate the manifest. `web/panel.js`
 requires the object to be present with boolean known flags and checks both
@@ -200,9 +205,10 @@ directions before it renders any test card or reveals the panel:
 
 - every declared test must map to an enabled capability (`reference` →
   `reference`, `checkers` → `checkers`, `model-spin`/`kind: "spin"` →
-  `modelSpin`); otherwise boot refuses with `CAPABILITY_MISMATCH`;
+  `modelSpin`, `snapshot`/`kind: "snapshot"` → `snapshot`); otherwise boot
+  refuses with `CAPABILITY_MISMATCH`;
 - every `true` flag must have a panel handler and its exports. `reference`,
-  `checkers`, `gemSpin` and `modelSpin` do; `compute`, `glsl` and `snapshot`
+  `checkers`, `gemSpin`, `modelSpin` and `snapshot` do; `compute` and `glsl`
   have no handler, so a `true` value refuses boot with
   `CAPABILITY_UNSUPPORTED` instead of being ignored;
 - a missing or non-boolean known flag refuses boot with `CAPABILITY_INVALID`.
@@ -214,10 +220,10 @@ What the native crate supports but the browser does not expose:
 
 - The GLSL subset (`create_program_from_source`) is used internally by the spin
   workloads in `web/wasm/src/lib.rs` but there is no caller-facing compile API.
-- Compute (`compute.rs`), the debug wrapper (`debug.rs`) and snapshot/restore
-  have no wasm exports. Their manifest flags (`compute`, `snapshot`) are
-  `false`; `glsl` is also `false` because there is no caller-facing compile
-  API. A `true` value for any of the three refuses boot.
+- Compute (`compute.rs`) and the debug wrapper (`debug.rs`) have no wasm
+  exports. Their manifest flags (`compute`) and `glsl` are `false`; a `true`
+  value refuses boot. Snapshot/restore is exposed only for the bridge’s own
+  Checkers context, not as a caller-supplied `LGLE` stream.
 - The panel’s 3D cards exercise depth testing, sRGB/alpha and the GLSL spin
   shader indirectly; the ES-style API itself stays behind the fixed exports.
 
