@@ -108,8 +108,7 @@ impl ExecutableStage {
         uniforms: &[UniformDef],
         attributes: &[[f32; 4]; 4],
     ) -> Result<VertexResult, Error> {
-        let mut execution =
-            Execution::new(uniforms, attributes, &[[0.0; 4]; 2], self.local_types.len());
+        let mut execution = Execution::new(uniforms, attributes, &[[0.0; 4]; 2], &self.local_types);
         execution.run(&self.body)?;
         Ok(VertexResult {
             position: execution.position,
@@ -125,8 +124,7 @@ impl ExecutableStage {
         texture: Option<&Texture>,
         counters: &mut Counters,
     ) -> Result<Option<[f32; 4]>, Error> {
-        let mut execution =
-            Execution::new(uniforms, &[[0.0; 4]; 4], varyings, self.local_types.len());
+        let mut execution = Execution::new(uniforms, &[[0.0; 4]; 4], varyings, &self.local_types);
         execution.texture = texture;
         execution.layer = layer;
         execution.counters = Some(counters);
@@ -159,10 +157,10 @@ impl<'a> Execution<'a> {
         uniforms: &'a [UniformDef],
         attributes: &'a [[f32; 4]; 4],
         inputs: &'a [[f32; 4]; 2],
-        local_count: usize,
+        local_types: &[Type],
     ) -> Self {
         Execution {
-            locals: alloc::vec![Value::Float(0.0); local_count],
+            locals: local_types.iter().map(|ty| ty.default_value()).collect(),
             position: [0.0, 0.0, 0.0, 1.0],
             varyings: [[0.0; 4]; 2],
             output: [0.0; 4],

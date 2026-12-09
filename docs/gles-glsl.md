@@ -67,6 +67,10 @@ Notes:
   in f32. They may appear at global scope in either stage.
 - `//` and `/* ... */` comments are skipped.
 - `if`/`else` bodies may be a block or a single statement.
+- Swizzles accept 1–4 selectors from either `xyzw` or `rgba` (not mixed).
+  Every selector must be in range for the source vector; `vec2(...).z`,
+  `vec2(...).zz`, `vec3(...).w` and over-long selectors are compile errors with
+  a source position.
 - Boolean expressions are built from comparisons and unary `!`. Logical
   `&&`/`||` are **not** implemented.
 - There is no assignment expression, only an assignment statement. Only a
@@ -176,11 +180,12 @@ The compiler resolves names to slots and inserts explicit conversions:
 appear in the IR. There are no hidden promotions at execution time. Linking
 rewrites stage-local uniform and varying indices to program-wide indices.
 
-Local slots are initialised to the zero value of their declared type. Global
-`const` declarations are constant-folded at compile time and stored into local
-slots in a prelude. Local `const` declarations are also constant-folded. Local
-names share one function scope; shadowing a local, interface variable or
-uniform is rejected.
+Local slots are initialised to the zero value of their declared type: `float`
+`0.0`, `int` `0`, `bool` `false`, `vecN` an all-zero vector and `mat4` an
+all-zero matrix (not identity). Global `const` declarations are constant-folded
+at compile time and stored into local slots in a prelude. Local `const`
+declarations are also constant-folded. Local names share one function scope;
+shadowing a local, interface variable or uniform is rejected.
 
 ## Determinism rules
 
@@ -241,6 +246,26 @@ The existing `BuiltinProgram` model is unchanged. To add a new fixed workload:
 4. If the workload can be expressed in the GLSL subset, prefer adding it as a
    GLSL program in a test instead; no snapshot format change is then needed.
 
+## Parity with built-ins
+
+The built-in `Solid` and `Textured` programs compute their colour and tint by
+interpolating a constant vertex varying. A GLSL program that does the same
+(`v_color = u_color`, then reads `v_color` in the fragment stage) is bit-exact
+with the built-in path; the parity tests use non-trivial values
+(`[0.3, 0.7, 0.2, 0.9]`) and compare the full frame byte-for-byte.
+
+A GLSL program that reads the uniform directly in the fragment stage is
+mathematically equivalent but can differ by **at most 1 LSB per channel** after
+8-bit encoding, because interpolating a constant need not return the exact
+constant. This is not a texture/filtering difference; it is the same
+interpolation rounding the built-in applies. The tolerance is documented and
+covered by `uniform_only_solid_is_within_one_lsb_of_builtin`.
+
+The textured parity shader applies the tint with `texture(...) * v_tint`, the
+same operand order as the built-in `Textured` program, and is bit-exact with a
+non-white tint. Both paths use the same sampler state and nearest filtering, so
+no filtering tolerance is needed.
+
 ## Evidence
 
 Commands (run from the workspace root):
@@ -251,9 +276,11 @@ cargo clippy -p lodolite-gles --all-targets -- -D warnings
 cargo run --release -p lodolite-gles --example checkers_parity
 ```
 
-`poc/gles/tests/glsl.rs` covers compile diagnostics, exact solid/textured parity
-with built-ins, sprite discard, uniform upload, constructor/swizzle/const
-execution, snapshot round-trip and an optional full Checkers port. The Checkers
-test rebuilds the same command stream in GLSL and asserts the three fixture
-hashes (`6c76c3…`, `3836c9…`, `0ae34b…`), proving the interpreter reproduces the
-built-in arithmetic at 1280x720.
+`poc/gles/tests/glsl.rs` covers compile diagnostics, bit-exact solid/textured
+parity with built-ins when the shader mirrors their varying path, the documented
+1-LSB tolerance for uniform-only solid colour, sprite discard, uniform upload,
+typed zero initialisation of uninitialised locals, swizzle validation,
+constructor/const execution, snapshot round-trip and an optional full Checkers
+port. The Checkers test rebuilds the same command stream in GLSL and asserts the
+three fixture hashes (`6c76c3…`, `3836c9…`, `0ae34b…`), proving the interpreter
+reproduces the built-in arithmetic at 1280x720.

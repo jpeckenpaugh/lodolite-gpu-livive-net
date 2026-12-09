@@ -495,8 +495,11 @@ impl<'a> Compiler<'a> {
         if !source.is_vector() {
             return Err(self.error(span, "swizzles require a vector value"));
         }
-        if swizzle.len as usize > source.components() {
-            return Err(self.error(span, "swizzle component is out of range"));
+        let available = source.components();
+        for index in 0..swizzle.len as usize {
+            if swizzle.components[index] as usize >= available {
+                return Err(self.error(span, "swizzle component is out of range"));
+            }
         }
         swizzle
             .result_type(source)

@@ -11,17 +11,20 @@ mod sha256;
 const SOLID_VERTEX: &str = r#"#version 300 es
 in vec2 a_pos;
 uniform mat4 u_mvp;
+uniform vec4 u_color;
+out vec4 v_color;
 void main() {
     gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0);
+    v_color = u_color;
 }
 "#;
 
 const SOLID_FRAGMENT: &str = r#"#version 300 es
 precision mediump float;
-uniform vec4 u_color;
+in vec4 v_color;
 out vec4 frag_color;
 void main() {
-    frag_color = u_color;
+    frag_color = v_color;
 }
 "#;
 
@@ -84,6 +87,19 @@ fn pixel(frame: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
     ]
 }
 
+fn assert_pixel_near(frame: &[u8], w: u32, x: u32, y: u32, expected: [u8; 4], tolerance: u8) {
+    let actual = pixel(frame, w, x, y);
+    for channel in 0..4 {
+        let difference = actual[channel].abs_diff(expected[channel]);
+        assert!(
+            difference <= tolerance,
+            "pixel ({x},{y}) channel {channel}: got {} expected {} (tolerance {tolerance})",
+            actual[channel],
+            expected[channel]
+        );
+    }
+}
+
 fn create_solid_vao(ctx: &mut Context, size: f32) -> VaoId {
     let buffer = ctx.create_buffer();
     ctx.buffer_data(buffer, &quad_bytes(0.0, 0.0, size, size), Usage::Static)
@@ -93,10 +109,46 @@ fn create_solid_vao(ctx: &mut Context, size: f32) -> VaoId {
     vao
 }
 
+const PLAIN_VERTEX: &str = r#"#version 300 es
+in vec2 a_pos;
+uniform mat4 u_mvp;
+void main() {
+    gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0);
+}
+"#;
+
+/// Compile a fragment-only program against `PLAIN_VERTEX`, draw it over a 4x4
+/// black target and return the centre pixel.
+fn render_fragment_fullscreen(fragment: &str) -> [u8; 4] {
+    let (w, h) = (4u32, 4u32);
+    let mut ctx = Context::new(w, h).unwrap();
+    ctx.set_viewport(0, 0, w, h).unwrap();
+    let vao = create_solid_vao(&mut ctx, w as f32);
+    let program = ctx
+        .create_program_from_source(PLAIN_VERTEX, fragment)
+        .expect("compile fragment program");
+    ctx.use_program(program).unwrap();
+    ctx.set_uniform_mat4("u_mvp", &ortho_pixels(w, h)).unwrap();
+    ctx.bind_vao(vao).unwrap();
+    ctx.clear(ClearMask::COLOR, [0.0, 0.0, 0.0, 1.0], 1.0, 0)
+        .unwrap();
+    ctx.draw_arrays(Mode::Triangles, 0, 6).unwrap();
+    pixel(&read_all(&ctx, w, h), w, 2, 2)
+}
+
+fn fragment_compile_error(fragment: &str) -> GlslError {
+    let mut ctx = Context::new(4, 4).unwrap();
+    ctx.create_program_from_source(PLAIN_VERTEX, fragment)
+        .unwrap_err()
+}
+
 #[test]
 fn solid_glsl_matches_builtin_exactly() {
     let (w, h) = (32u32, 32u32);
-    let color = rgba(40, 180, 90, 255);
+    // Deliberately not an 8-bit-exact value: the two paths must still agree
+    // bit-for-bit because both bring the colour through the same interpolated
+    // varying path.
+    let color = [0.3, 0.7, 0.2, 0.9];
 
     let mut builtin_ctx = Context::new(w, h).unwrap();
     builtin_ctx.set_viewport(0, 0, w, h).unwrap();
@@ -130,14 +182,82 @@ fn solid_glsl_matches_builtin_exactly() {
     let actual = read_all(&glsl_ctx, w, h);
 
     assert_eq!(actual, expected, "GLSL solid output differs from built-in");
-    // Explicit oracle: a wrongly coloured or blank frame must not pass.
-    assert_eq!(pixel(&actual, w, 16, 16), [40, 180, 90, 255]);
-    assert_eq!(pixel(&actual, w, 0, 0), [40, 180, 90, 255]);
+    // Explicit oracle: a wrongly coloured or blank frame must not pass. The
+    // interpolated constant can move each channel by at most one LSB.
+    assert_pixel_near(&actual, w, 16, 16, [77, 179, 51, 230], 1);
+    assert_pixel_near(&actual, w, 0, 0, [77, 179, 51, 230], 1);
+    assert_ne!(pixel(&actual, w, 16, 16), [0, 0, 0, 255]);
+}
+
+#[test]
+fn uniform_only_solid_is_within_one_lsb_of_builtin() {
+    // The built-in solid program interpolates its constant colour as a varying.
+    // A GLSL shader that reads the uniform directly is arithmetically natural
+    // but need not reproduce the interpolation rounding, so parity here is a
+    // documented +/-1 LSB tolerance rather than bit equality.
+    const VERTEX: &str = r#"#version 300 es
+in vec2 a_pos;
+uniform mat4 u_mvp;
+void main() {
+    gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0);
+}
+"#;
+    const FRAGMENT: &str = r#"#version 300 es
+precision mediump float;
+uniform vec4 u_color;
+out vec4 frag_color;
+void main() {
+    frag_color = u_color;
+}
+"#;
+    let (w, h) = (32u32, 32u32);
+    let color = [0.3, 0.7, 0.2, 0.9];
+    let projection = ortho_pixels(w, h);
+
+    let mut builtin_ctx = Context::new(w, h).unwrap();
+    builtin_ctx.set_viewport(0, 0, w, h).unwrap();
+    let vao = create_solid_vao(&mut builtin_ctx, w as f32);
+    let program = builtin_ctx.create_program(BuiltinProgram::Solid);
+    builtin_ctx.use_program(program).unwrap();
+    builtin_ctx.uniform_mat4(Uniform::Mvp, &projection).unwrap();
+    builtin_ctx.uniform_vec4(Uniform::Color, color).unwrap();
+    builtin_ctx.bind_vao(vao).unwrap();
+    builtin_ctx
+        .clear(ClearMask::COLOR, [0.0, 0.0, 0.0, 1.0], 1.0, 0)
+        .unwrap();
+    builtin_ctx.draw_arrays(Mode::Triangles, 0, 6).unwrap();
+    let expected = read_all(&builtin_ctx, w, h);
+
+    let mut glsl_ctx = Context::new(w, h).unwrap();
+    glsl_ctx.set_viewport(0, 0, w, h).unwrap();
+    let vao = create_solid_vao(&mut glsl_ctx, w as f32);
+    let program = glsl_ctx
+        .create_program_from_source(VERTEX, FRAGMENT)
+        .unwrap();
+    glsl_ctx.use_program(program).unwrap();
+    glsl_ctx.set_uniform_mat4("u_mvp", &projection).unwrap();
+    glsl_ctx.set_uniform_vec4("u_color", color).unwrap();
+    glsl_ctx.bind_vao(vao).unwrap();
+    glsl_ctx
+        .clear(ClearMask::COLOR, [0.0, 0.0, 0.0, 1.0], 1.0, 0)
+        .unwrap();
+    glsl_ctx.draw_arrays(Mode::Triangles, 0, 6).unwrap();
+    let actual = read_all(&glsl_ctx, w, h);
+
+    let mut max_difference = 0i32;
+    for (a, b) in actual.iter().zip(expected.iter()) {
+        max_difference = max_difference.max((*a as i32 - *b as i32).abs());
+    }
+    assert!(
+        max_difference <= 1,
+        "uniform-only solid exceeded the documented 1-LSB tolerance: {max_difference}"
+    );
 }
 
 #[test]
 fn textured_glsl_matches_builtin_exactly() {
     let (w, h) = (16u32, 16u32);
+    let tint = [0.3, 0.7, 0.2, 0.9];
     let mut texels = Vec::new();
     for y in 0..4u32 {
         for x in 0..4u32 {
@@ -173,7 +293,7 @@ fn textured_glsl_matches_builtin_exactly() {
     let program = builtin_ctx.create_program(BuiltinProgram::Textured);
     builtin_ctx.use_program(program).unwrap();
     builtin_ctx.uniform_mat4(Uniform::Mvp, &projection).unwrap();
-    builtin_ctx.uniform_vec4(Uniform::Color, [1.0; 4]).unwrap();
+    builtin_ctx.uniform_vec4(Uniform::Color, tint).unwrap();
     builtin_ctx.bind_texture(0, Some(texture)).unwrap();
     builtin_ctx.bind_vao(vao).unwrap();
     builtin_ctx
@@ -187,19 +307,23 @@ in vec2 a_pos;
 in vec2 a_uv;
 uniform mat4 u_mvp;
 uniform mat4 u_tex_matrix;
+uniform vec4 u_color;
 out vec2 v_uv;
+out vec4 v_tint;
 void main() {
     gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0);
     v_uv = (u_tex_matrix * vec4(a_uv, 0.0, 1.0)).xy;
+    v_tint = u_color;
 }
 "#;
     const FRAGMENT: &str = r#"#version 300 es
 precision mediump float;
 uniform sampler2D u_tex;
 in vec2 v_uv;
+in vec4 v_tint;
 out vec4 frag_color;
 void main() {
-    frag_color = texture(u_tex, v_uv);
+    frag_color = texture(u_tex, v_uv) * v_tint;
 }
 "#;
 
@@ -231,6 +355,7 @@ void main() {
     glsl_ctx
         .set_uniform_mat4("u_tex_matrix", &identity())
         .unwrap();
+    glsl_ctx.set_uniform_vec4("u_color", tint).unwrap();
     glsl_ctx.bind_texture(0, Some(texture)).unwrap();
     glsl_ctx.bind_vao(vao).unwrap();
     glsl_ctx
@@ -244,6 +369,10 @@ void main() {
         "GLSL textured output differs from built-in"
     );
     assert!(glsl_ctx.counters().texture_samples > 0);
+    // Non-white tint must actually darken the sampled texel (nominal values,
+    // +/-1 for the interpolated tint constant).
+    assert_pixel_near(&actual, w, 4, 4, [18, 42, 12, 229], 1);
+    assert_ne!(pixel(&actual, w, 4, 4), [60, 60, 60, 255]);
 }
 
 #[test]
@@ -355,7 +484,7 @@ fn compile_errors_are_deterministic_and_positioned() {
     // The version directive is optional.
     let versionless = ctx
         .create_program_from_source(
-            "in vec2 a_pos;\nuniform mat4 u_mvp;\nvoid main() {\n    gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0);\n}\n",
+            "in vec2 a_pos;\nuniform mat4 u_mvp;\nuniform vec4 u_color;\nout vec4 v_color;\nvoid main() {\n    gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0);\n    v_color = u_color;\n}\n",
             SOLID_FRAGMENT,
         )
         .expect("compile without #version");
@@ -524,8 +653,139 @@ void main() {
     assert_eq!(pixel(&frame, w, 2, 2), [64, 128, 191, 255]);
 }
 
-// ---- Optional Checkers port: both built-in programs expressed in GLSL ----
+#[test]
+fn uninitialised_locals_use_typed_zero_values() {
+    // int: `i + 1` exercises int arithmetic against the typed zero. A float
+    // placeholder would hit the debug type assertion.
+    let fragment = r#"#version 300 es
+precision mediump float;
+out vec4 frag_color;
+void main() {
+    int i;
+    float f = float(i + 1);
+    frag_color = vec4(f, 0.0, 0.0, 1.0);
+}
+"#;
+    assert_eq!(render_fragment_fullscreen(fragment), [255, 0, 0, 255]);
 
+    // vec2: the zero vector must contribute two zero components to a
+    // constructor; a scalar placeholder would make the constructor overrun.
+    let fragment = r#"#version 300 es
+precision mediump float;
+out vec4 frag_color;
+void main() {
+    vec2 v2;
+    vec4 q = vec4(v2, 2.0, 1.0);
+    frag_color = vec4(q.z, q.w, 0.0, 1.0);
+}
+"#;
+    assert_eq!(render_fragment_fullscreen(fragment), [255, 255, 0, 255]);
+
+    // vec4: uninitialised vector arithmetic must produce a zero vector.
+    let fragment = r#"#version 300 es
+precision mediump float;
+out vec4 frag_color;
+void main() {
+    vec4 v4;
+    frag_color = v4 + vec4(0.25, 0.5, 0.75, 1.0);
+}
+"#;
+    assert_eq!(render_fragment_fullscreen(fragment), [64, 128, 191, 255]);
+
+    // bool: the zero value is `false`, so `b == false` is true.
+    let fragment = r#"#version 300 es
+precision mediump float;
+out vec4 frag_color;
+void main() {
+    bool b;
+    if (b == false) {
+        frag_color = vec4(1.0, 0.0, 0.0, 1.0);
+    } else {
+        frag_color = vec4(0.0, 1.0, 0.0, 1.0);
+    }
+}
+"#;
+    assert_eq!(render_fragment_fullscreen(fragment), [255, 0, 0, 255]);
+
+    // mat4: the documented zero value is an all-zero matrix, not identity.
+    let fragment = r#"#version 300 es
+precision mediump float;
+out vec4 frag_color;
+void main() {
+    mat4 m;
+    vec4 q = m * vec4(1.0, 1.0, 1.0, 1.0);
+    frag_color = vec4(q.x + 0.5, 0.0, 0.0, 1.0);
+}
+"#;
+    assert_eq!(render_fragment_fullscreen(fragment), [128, 0, 0, 255]);
+}
+
+#[test]
+fn valid_swizzles_compile_and_execute() {
+    let fragment = r#"#version 300 es
+precision mediump float;
+out vec4 frag_color;
+void main() {
+    vec4 v = vec4(0.25, 0.5, 0.75, 1.0);
+    vec4 reversed = v.wzyx;
+    frag_color = vec4(reversed.zyx, reversed.w);
+}
+"#;
+    // wzyx = (1, 0.75, 0.5, 0.25); zyx = (0.5, 0.75, 1).
+    assert_eq!(render_fragment_fullscreen(fragment), [128, 191, 255, 64]);
+
+    let fragment = r#"#version 300 es
+precision mediump float;
+out vec4 frag_color;
+void main() {
+    vec4 v = vec4(0.25, 0.5, 0.75, 1.0);
+    frag_color = v.rgba;
+}
+"#;
+    assert_eq!(render_fragment_fullscreen(fragment), [64, 128, 191, 255]);
+}
+
+#[test]
+fn out_of_range_swizzles_are_compile_errors() {
+    let cases = [
+        (
+            "vec2 v = vec2(1.0, 2.0);\n    frag_color = vec4(v.z, 0.0, 0.0, 1.0);",
+            6,
+        ),
+        (
+            "vec2 v = vec2(1.0, 2.0);\n    frag_color = vec4(v.zz, 0.0, 1.0);",
+            6,
+        ),
+        (
+            "vec3 v = vec3(1.0, 2.0, 3.0);\n    frag_color = vec4(v.w, 0.0, 0.0, 1.0);",
+            6,
+        ),
+        ("vec4 v = vec4(1.0);\n    frag_color = v.xyzwx;", 6),
+        ("vec4 v = vec4(1.0);\n    frag_color = v.xr;", 6),
+        (
+            "float f = 1.0;\n    frag_color = vec4(f.x, 0.0, 0.0, 1.0);",
+            6,
+        ),
+    ];
+    for (body, line) in cases {
+        let fragment = format!(
+            "#version 300 es\nprecision mediump float;\nout vec4 frag_color;\nvoid main() {{\n    {body}\n}}\n"
+        );
+        let error = fragment_compile_error(&fragment);
+        assert_eq!(error.stage, ShaderStage::Fragment, "{body}");
+        assert_eq!(error.line, line, "{body}");
+        assert!(error.column >= 5, "{body}: column {}", error.column);
+        assert!(
+            error.message.contains("swizzle"),
+            "{body}: {}",
+            error.message
+        );
+        // Diagnostics are deterministic.
+        assert_eq!(error, fragment_compile_error(&fragment));
+    }
+}
+
+// ---- Optional Checkers port: both built-in programs expressed in GLSL ----
 const CHECKERS_WIDTH: u32 = 1280;
 const CHECKERS_HEIGHT: u32 = 720;
 const CHECKERS_MOVES: [(u32, u32); 3] = [(2, 5), (3, 4), (4, 3)];
