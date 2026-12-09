@@ -1,0 +1,195 @@
+name: web panel
+
+# Static gate for the committed panel. GitHub Pages serves the committed
+# artifacts, so this job verifies exactly what would deploy rather than
+# rebuilding it. Deliberately NOT run here:
+#
+#   - `sh web/build.sh --check`: requires a byte-identical wasm rebuild. The
+#     committed wasm was produced with rustc 1.99.1 + wasm-opt 133; an
+#     unpinned runner cannot reproduce it, so the manifest hash + smoke test
+#     are the gate instead of a rebuild.
+#   - mobile overflow at 390 px: needs a headless browser/CDP harness, which
+#     is not reliable enough here without adding npm dependencies. Verify it
+#     locally with web/quickstart.sh or a manual 390 px boot.
+#
+# Submodules are never checked out: both use git@github.com: SSH URLs and one
+# points at a separate private repository. Nothing in web/ needs them.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-panel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-gate:
+    name: committed panel
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out panel sources
+        uses: actions/checkout@v7
+        with:
+          submodules: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check web/panel.js
+          node --check web/wasm/smoke.mjs
+
+      - name: Check version guard and manifest/panel consistency
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import pathlib
+          import re
+          import sys
+
+          root = pathlib.Path(".")
+          panel = (root / "web/panel.js").read_text(encoding="utf-8")
+          manifest = json.loads((root / "web/manifest.json").read_text(encoding="utf-8"))
+          failures = []
+
+          def check(condition, message):
+              if condition:
+                  print(f"ok: {message}")
+              else:
+                  failures.append(message)
+                  print(f"FAIL: {message}")
+
+          # Version guard: the panel and the manifest ship in the same commit,
+          # so UI_VERSION and ui.minVersion must agree. This is stricter than
+          # the runtime check (which only rejects an older UI) and intentionally
+          # does not pin 0.1.0: release bumps are a human decision and must move
+          # both files together.
+          match = re.search(r"const UI_VERSION = '([^']+)';", panel)
+          check(match is not None, "web/panel.js declares const UI_VERSION")
+          ui_version = match.group(1) if match else None
+          min_version = (manifest.get("ui") or {}).get("minVersion")
+          check(min_version is not None, "web/manifest.json declares ui.minVersion")
+          check(
+              ui_version == min_version,
+              f"UI_VERSION ({ui_version}) equals ui.minVersion ({min_version})",
+          )
+          check(
+              re.fullmatch(r"\d+\.\d+\.\d+", ui_version or ""),
+              f"UI_VERSION ({ui_version}) is semver",
+          )
+
+          # Panel/manifest contract strings the hypervisor relies on.
+          schema = manifest.get("schema")
+          check(schema == "lodolite.gpu.harness/1", f"manifest schema ({schema})")
+          check(
+              "MANIFEST_SCHEMA = 'lodolite.gpu.harness/1'" in panel,
+              "panel expects the manifest schema",
+          )
+          check(
+              (manifest.get("abi") or {}).get("version") == 1,
+              "manifest ABI version is 1",
+          )
+          check(
+              (manifest.get("abi") or {}).get("transport") == "wasm",
+              "manifest ABI transport is wasm",
+          )
+          limits = manifest.get("limits") or {}
+          max_width = limits.get("maxWidth")
+          max_height = limits.get("maxHeight")
+
+          # The committed wasm is the deployable artifact: hash it, check the
+          # wasm magic, and cross-check the manifest build facts.
+          wasm_path = root / "web/lodolite_gpu_web.wasm"
+          wasm = wasm_path.read_bytes()
+          check(wasm[:4] == b"\x00asm", "committed wasm has the wasm magic")
+          digest = hashlib.sha256(wasm).hexdigest()
+          build = manifest.get("build") or {}
+          check(
+              build.get("wasmSha256") == digest,
+              f"manifest wasmSha256 matches committed wasm ({digest})",
+          )
+          check(
+              re.fullmatch(r"wasm-\d{8}-\d{6}", build.get("id") or "") is not None,
+              f"manifest build id ({build.get('id')}) is generated",
+          )
+          check(
+              re.fullmatch(r"[0-9a-f]{64}", build.get("wasmSha256") or "") is not None,
+              "manifest wasmSha256 is a sha256 hex digest",
+          )
+
+          # Tests point at committed fixtures; frame counts and sequence pins
+          # must agree with the fixture JSON the smoke test and panel read.
+          tests = manifest.get("tests") or []
+          check(len(tests) > 0, "manifest declares tests")
+          for test in tests:
+              check(
+                  test.get("width", 0) <= max_width and test.get("height", 0) <= max_height,
+                  f"test {test.get('id')} fits manifest limits",
+              )
+          spin = next((test for test in tests if test.get("id") == "model-spin"), None)
+          check(spin is not None, "manifest declares model-spin")
+          if spin:
+              check(spin.get("frames") == 50, "model-spin declares 50 frames")
+              models = spin.get("models") or []
+              check(len(models) == 4, "model-spin declares four models")
+              for model in models:
+                  fixture_path = root / model.get("fixture", "")
+                  frames_dir = root / model.get("framesDir", "")
+                  check(fixture_path.is_file(), f"{model.get('id')}: fixture exists")
+                  check(frames_dir.is_dir(), f"{model.get('id')}: frames directory exists")
+                  check(
+                      re.fullmatch(r"[0-9a-f]{64}", model.get("expectedSequence") or "")
+                      is not None,
+                      f"{model.get('id')}: expectedSequence is a sha256",
+                  )
+                  if fixture_path.is_file():
+                      fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+                      check(
+                          len(fixture.get("frames") or []) == 50,
+                          f"{model.get('id')}: fixture has 50 frames",
+                      )
+                      check(
+                          fixture.get("sequence_rgba_sha256")
+                          == model.get("expectedSequence"),
+                          f"{model.get('id')}: manifest sequence matches fixture",
+                      )
+
+          # Every local asset index.html references must be committed.
+          html = (root / "index.html").read_text(encoding="utf-8")
+          for ref in re.findall(r'(?:src|href)="([^"]+)"', html):
+              if ref.startswith(("#", "data:", "http:", "https:", "mailto:")):
+                  continue
+              target = ref.split("?", 1)[0].split("#", 1)[0]
+              check((root / target).is_file(), f"index.html reference exists: {target}")
+
+          pdf = root / "web/quickstart.pdf"
+          check(pdf.is_file() and pdf.read_bytes()[:5] == b"%PDF-", "quickstart PDF is committed")
+
+          if failures:
+              print(f"\n{len(failures)} check(s) failed", file=sys.stderr)
+              sys.exit(1)
+          print(f"\nPASS: manifest/panel consistency")
+          PY
+
+      - name: Run wasm smoke (200 frames, 5,785 assertions)
+        run: node web/wasm/smoke.mjs
+
+      - name: Check Quickstart PDF page count
+        run: |
+          if ! command -v pdfinfo >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils
+          fi
+          pages=$(pdfinfo web/quickstart.pdf | awk '/^Pages:/ {print $2}')
+          echo "pdfinfo pages: $pages"
+          test "$pages" = "4"
