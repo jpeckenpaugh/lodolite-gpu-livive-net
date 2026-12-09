@@ -1,0 +1,19 @@
+[package]
+name = "spin-oracle"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Independent CPU oracle for the LGSP model-spin goldens"
+
+# Its own workspace root: intentionally not a member of the repository workspace.
+[workspace]
+
+# Deliberately standalone: this crate is not a workspace member and has no
+# dependencies. It only uses std so it can be built offline.
+
+[[bin]]
+name = "spin-oracle"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
