@@ -37,6 +37,31 @@
     'gpu_hash_ptr', 'gpu_hash_len', 'gpu_stats_ptr', 'gpu_stats_len'
   ];
 
+  const KNOWN_CAPABILITIES = [
+    'reference', 'checkers', 'gemSpin', 'modelSpin', 'compute', 'glsl', 'snapshot'
+  ];
+
+  // A true flag is a promise this panel can run the capability. `null` means
+  // the flag is recognised but this build has no UI or export path for it, so
+  // boot refuses instead of silently ignoring the promise. Export names come
+  // from REQUIRED_EXPORTS; no new ABI is implied.
+  const CAPABILITY_HANDLERS = {
+    reference: { exports: ['gpu_run_reference'] },
+    checkers: { exports: ['gpu_run_checkers'] },
+    gemSpin: { exports: ['gpu_run_gem', 'gpu_gem_frames'] },
+    modelSpin: { exports: ['gpu_run_spin', 'gpu_spin_models', 'gpu_spin_frames'] },
+    compute: null,
+    glsl: null,
+    snapshot: null
+  };
+
+  const CAPABILITY_FOR_TEST = {
+    reference: 'reference',
+    checkers: 'checkers',
+    'model-spin': 'modelSpin',
+    'gem-spin': 'gemSpin'
+  };
+
   const REPO_FALLBACK = {
     gpu: 'https://github.com/jpeckenpaugh/lodolite-gpu-livive-net',
     npu: 'https://github.com/jpeckenpaugh/lodolite-livive-net',
@@ -311,6 +336,77 @@
         'Manifest abi.version=' + expected + ', wasm gpu_abi_version()=' + abi);
     }
     return abi;
+  }
+
+  /* ── Capability contract ────────────────────────────────────────────── */
+
+  function capabilityForTest(test) {
+    if (!test) return null;
+    const direct = CAPABILITY_FOR_TEST[test.id];
+    if (direct) return direct;
+    return test.kind === 'spin' ? 'modelSpin' : null;
+  }
+
+  function validateCapabilities(manifest, instance) {
+    const capabilities = manifest && manifest.capabilities;
+    if (!capabilities || typeof capabilities !== 'object' || Array.isArray(capabilities)) {
+      throw new BootError('capabilities', 'CAPABILITY_INVALID',
+        'capabilities object with boolean flags',
+        capabilities === undefined ? 'missing capabilities'
+          : (Array.isArray(capabilities) ? 'array' : typeof capabilities),
+        'Manifest capabilities must be an object; known flags: ' +
+          KNOWN_CAPABILITIES.join(', ') + '.');
+    }
+
+    const invalid = KNOWN_CAPABILITIES.filter((flag) =>
+      typeof capabilities[flag] !== 'boolean');
+    if (invalid.length) {
+      const observed = invalid.map((flag) =>
+        flag + '=' + (Object.prototype.hasOwnProperty.call(capabilities, flag)
+          ? JSON.stringify(capabilities[flag]) : 'missing')).join(', ');
+      throw new BootError('capabilities', 'CAPABILITY_INVALID',
+        'booleans for ' + KNOWN_CAPABILITIES.join(', '), observed,
+        'Known capability flags must be present booleans; unknown flags are ignored.');
+    }
+
+    const tests = (manifest && Array.isArray(manifest.tests)) ? manifest.tests : [];
+    tests.forEach((test) => {
+      const id = (test && test.id) || '(unnamed test)';
+      const flag = capabilityForTest(test);
+      if (!flag) {
+        throw new BootError('capabilities', 'CAPABILITY_UNSUPPORTED',
+          'a capability and handler for test ' + id, 'no mapping',
+          'Manifest test "' + id + '" has no capability mapping in this panel build.');
+      }
+      if (capabilities[flag] !== true) {
+        throw new BootError('capabilities', 'CAPABILITY_MISMATCH',
+          flag + ' = true for declared test ' + id,
+          flag + ' = ' + String(capabilities[flag]),
+          'Manifest test "' + id + '" requires capability "' + flag +
+            '"; enable it or remove the test.');
+      }
+    });
+
+    KNOWN_CAPABILITIES.forEach((flag) => {
+      if (capabilities[flag] !== true) return;
+      const handler = CAPABILITY_HANDLERS[flag];
+      if (!handler) {
+        throw new BootError('capabilities', 'CAPABILITY_UNSUPPORTED',
+          'a panel handler for capability ' + flag,
+          flag + ' = true but this panel has no UI or export path',
+          'Set "' + flag + '" to false in web/manifest.json or ship the handler before enabling it.');
+      }
+      const ex = instance && instance.exports;
+      const missing = handler.exports.filter((name) =>
+        !ex || typeof ex[name] !== 'function');
+      if (missing.length) {
+        throw new BootError('capabilities', 'CAPABILITY_UNSUPPORTED',
+          'export ' + handler.exports.join(', ') + ' for capability ' + flag,
+          'missing: ' + missing.join(', '),
+          'Capability "' + flag + '" is true but the wasm build does not export ' +
+            missing.join(', ') + '.');
+      }
+    });
   }
 
   /* ── Device reads ───────────────────────────────────────────────────── */
@@ -2236,7 +2332,8 @@
       manifest: 'Fetch manifest',
       wasm: 'Instantiate wasm',
       abi: 'Verify ABI and exports',
-      reference: 'Reference frame hash'
+      reference: 'Reference frame hash',
+      capabilities: 'Capability contract'
     };
     $('#rcCheck').textContent = labels[err.check] || err.check || 'Boot';
     $('#rcCode').textContent = err.code || 'UNEXPECTED';
@@ -2247,13 +2344,20 @@
     $('#rcObserved').textContent = err.observed || '—';
     const hint = $('#rcHint');
     if (hint) {
-      hint.textContent = String(err.check) === 'manifest'
-        ? 'Restore web/manifest.json and reload. Copy diagnostics if the artifact is present but rejected.'
-        : String(err.check) === 'wasm'
-          ? 'Restore web/lodolite_gpu_web.wasm and reload. Copy diagnostics if the artifact is present but rejected.'
-          : String(err.check) === 'abi'
-            ? 'The manifest and wasm disagree. Redeploy a matching pair, then reload.'
-            : 'The device rendered the wrong reference frame. Reload, then copy diagnostics if it recurs.';
+      const check = String(err.check);
+      if (check === 'manifest') {
+        hint.textContent = 'Restore web/manifest.json and reload. Copy diagnostics if the artifact is present but rejected.';
+      } else if (check === 'capabilities') {
+        hint.textContent = err.code === 'CAPABILITY_UNSUPPORTED'
+          ? 'Set the unsupported capability flag to false in web/manifest.json or ship its handler, then reload.'
+          : 'Align the web/manifest.json capability flags with the declared tests and this panel build, then reload.';
+      } else if (check === 'wasm') {
+        hint.textContent = 'Restore web/lodolite_gpu_web.wasm and reload. Copy diagnostics if the artifact is present but rejected.';
+      } else if (check === 'abi') {
+        hint.textContent = 'The manifest and wasm disagree. Redeploy a matching pair, then reload.';
+      } else {
+        hint.textContent = 'The device rendered the wrong reference frame. Reload, then copy diagnostics if it recurs.';
+      }
     }
 
     const passing = state.bootChecks.filter((c) => c.status === 'pass').map((c) => c.name);
@@ -2300,6 +2404,12 @@
       bootNote('Rendering reference frame…');
       bootReference();
       setCheck('reference', 'pass', state.lastRun.hashes[0]);
+
+      // Schema, ABI and reference diagnostics keep their order. Only then is
+      // the declared capability contract checked, before any test card exists.
+      setBootProgress(88);
+      bootNote('Verifying capability contract…');
+      validateCapabilities(manifest, state.instance);
       setBootProgress(100);
       bootNote('Device ready.');
 
