@@ -96,7 +96,9 @@ python3 tools/model_spin_frames.py --fixture fixtures/gem-spin --render --determ
 
 Camera/projection and the 50 cos/sin pairs are pinned as exact f32 bit patterns
 in `web/wasm/src/lib.rs` to reproduce native hashes without trig in `no_std`.
-Hash parity is the guard; there is no independent CPU rasterizer oracle yet.
+Hash parity is the guard; the independent CPU rasterizer oracle is
+`tools/spin-oracle`, which reproduces all four fixtures and 200/200 pinned frame
+hashes without linking `poc/gles`.
 
 ## Adding or changing a model
 

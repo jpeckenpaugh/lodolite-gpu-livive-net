@@ -243,6 +243,24 @@ alpha 255. The panel previews alpha with a checkerboard.
 
 No version bump; build metadata only.
 
+### Independent model-spin oracle · 2026-12-09
+
+`tools/spin-oracle/` is a standalone Rust crate (std only, no dependencies, not a
+workspace member) that re-renders the LGSP model spins without linking
+`poc/gles` or `lodolite-raster`, and checks the pinned frame and sequence hashes.
+It parses only the fixture `.bin` and the hash/camera pins in the fixture JSON;
+golden PNGs are never used as input.
+
+Result: all four models and all 200 frames reproduce the pinned hashes, with
+four matching sequence pins, in under a second. The PM re-ran
+`tools/spin-oracle/run.sh --model all --frame all --check` independently and got
+exit 0 with `pass: true`. Commits `83de8d7` and `e211e92`.
+
+Caveats: rotation uses the same std f64 `cos`/`sin` as the native example, so the
+bit-exact pass is recorded on macOS and a different libm could in principle shift
+the last ulp; the oracle is a manual check, not wired into CI or the root
+workspace. It closes the "native frames are both producer and checker" gap.
+
 ### Model verification status · 2026-12-09
 
 The PM accepted the local `web/panel.js` change on base `3f97459` after independent verification. The status owner implemented the panel change, the reviewer checked it, and the records owner updated `PROJECT.md`. Deployment followed as a separate push (`062fa57` on `main`).

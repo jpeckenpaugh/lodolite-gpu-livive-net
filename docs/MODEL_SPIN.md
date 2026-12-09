@@ -150,11 +150,13 @@ restore, and reproduce the next frame exactly.
 
 **Golden master vs oracle.** Native GPU frames are a **golden master** for
 cross-build parity: the wasm panel and the arm-rs appliance must match them.
-They are not an independent correctness oracle for the rasterizer. If we want
-that, add a small CPU scalar rasterizer for the same low-poly scene (orthographic,
-flat face colors, z-buffer). That is tractable at 200–500 triangles × 50 frames
-and should be a follow-up, not a blocker for the demo. A third-party renderer
-(e.g. Meshy/Blender) is not suitable for bit-exact comparison unless we also
+They are not by themselves an independent correctness oracle for the rasterizer.
+That gap is now covered by `tools/spin-oracle`, a standalone CPU scalar
+rasterizer that re-renders the same LGSP scenes and reproduces all 200 pinned
+frame hashes without linking `poc/gles`. It uses the same f64 trig as the native
+example, so a last-ulp difference on a different libm is possible in principle;
+the recorded verification is on macOS. A third-party renderer (e.g.
+Meshy/Blender) is not suitable for bit-exact comparison unless we also
 reimplement its exact rasterization and shading.
 
 ### 4.3 Web panel card
@@ -255,8 +257,8 @@ de-risking worked.
    PDF use a checkerboard to make the alpha visible.
 3. **Y-axis spin** with a fixed 3/4 camera tilt; revisit only if edge-on frames
    read poorly.
-4. **Native golden master first**; an independent CPU scalar oracle is a
-   follow-up, not a blocker.
+4. **Native golden master first**; the independent CPU scalar oracle now exists
+   as `tools/spin-oracle` and reproduces all four fixtures.
 5. Quickstart remains **4 pages**; the single PDF sync was completed after
    Wave 2.
 6. `gem_spin` remained the trial implementation; Wave 2 generalized it to
