@@ -82,18 +82,12 @@ while [ "$i" -lt 100 ]; do
 done
 [ "$ready" = "1" ] || fail "local server did not answer on $BASE"
 
-shoot() { # name width height url
-  printf '  screenshot %s\n' "$1"
-  "$CHROME" --headless=new --disable-gpu --no-sandbox --hide-scrollbars \
-    --virtual-time-budget=20000 --run-all-compositor-stages-before-draw \
-    --window-size="$2,$3" --force-device-scale-factor=2 \
-    --screenshot="$SHOTS/$1" "$BASE/$4" 2>/dev/null
-  [ -f "$SHOTS/$1" ] || fail "screenshot $1 was not written"
-}
-
 # Live captures wait on the real DOM instead of racing a fixed time budget.
 # The 3D card must have finished a 50-frame verification with Human-in-the-Loop
-# selected; we then scrub to frame 10 so the figure reads clearly in print.
+# selected; we then scrub to frame 10 and reset any demo auto-scroll so the
+# figure reads clearly in print. Each job also measures the live bounding boxes
+# it needs, so the print crops follow the current layout instead of stale
+# hand-written coordinates.
 cat > "$TMP/capture-live.mjs" <<'JS'
 import { writeFileSync } from 'node:fs';
 
@@ -176,7 +170,106 @@ const quickstartExpr = `(() => {
   return s;
 })()`;
 
+const deviceExpr = `(() => {
+  const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim();
+  const screen = document.querySelector('#screen-device');
+  const build = document.querySelector('#devBuild');
+  const health = document.querySelector('#devHealth');
+  const s = {
+    build: norm(build && build.textContent),
+    health: norm(health && health.textContent)
+  };
+  s.ok = !!(screen && !screen.hidden) && s.build && s.build !== '—' &&
+    s.health.indexOf('Healthy') >= 0;
+  return s;
+})()`;
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const scrub = `(() => {
+  const card = document.querySelector('.test-card[data-test="model-spin"]');
+  const s = card && card.querySelector('[data-scrub]');
+  if (!s) return false;
+  s.value = '10';
+  s.dispatchEvent(new Event('input', { bubbles: true }));
+  window.scrollTo(0, 0);
+  return true;
+})()`;
+
+const openEvidence = `(async () => {
+  const card = document.querySelector('.test-card[data-test="model-spin"]');
+  const btn = card && card.querySelector('[data-evidence-toggle]');
+  const detail = card && card.querySelector('[data-evidence]');
+  if (!btn || !detail) return false;
+  if (!detail.open) btn.click();
+  const deadline = Date.now() + 5000;
+  while (!detail.open && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  window.scrollTo(0, 0);
+  return detail.open;
+})()`;
+
+const openInfo = `(async () => {
+  const btn = document.querySelector('#readInfoBtn');
+  const panel = document.querySelector('#readInfoPanel');
+  if (!btn || !panel) return false;
+  if (panel.hidden) btn.click();
+  const deadline = Date.now() + 5000;
+  while (panel.hidden && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  window.scrollTo(0, 0);
+  return !panel.hidden;
+})()`;
+
+const measureExpr = `(() => {
+  const rect = (sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom };
+  };
+  const card = '.test-card[data-test="model-spin"]';
+  return {
+    title: rect('#screen-device .title-block'),
+    devGroup: rect('#screen-device section[aria-labelledby="deviceGroupTitle"]'),
+    actionsGroup: rect('#screen-device section[aria-labelledby="actionsGroupTitle"]'),
+    workbench: rect('.workbench-head'),
+    card: rect(card),
+    evidenceBtn: rect(card + ' [data-evidence-toggle]'),
+    evidence: rect(card + ' [data-evidence]'),
+    counters: rect(card + ' [data-counters]'),
+    qsHead: rect('.read-head'),
+    qsPanel: rect('#readInfoPanel')
+  };
+})()`;
+
+const boxFor = (kind, m, w, h) => {
+  let box = [0, 0, w, h];
+  if (kind === 'device' && m.title && m.devGroup && m.actionsGroup) {
+    return {
+      hero: [Math.min(m.title.x, m.devGroup.x) - 8, m.title.y - 8,
+        Math.max(m.title.r, m.devGroup.r) + 8, m.devGroup.b + 8],
+      panel: [Math.min(m.title.x, m.devGroup.x) - 8, m.title.y - 8,
+        Math.max(m.title.r, m.actionsGroup.r) + 8, m.actionsGroup.b + 8]
+    };
+  }
+  if (kind === 'spin' && m.workbench && m.card) {
+    box = [m.workbench.x - 8, m.workbench.y - 10, m.card.r + 8, m.card.b + 8];
+  } else if (kind === 'evidence' && m.evidenceBtn && m.evidence && m.counters) {
+    box = [m.evidence.x - 8, m.evidenceBtn.y - 8,
+      m.evidence.r + 8, m.counters.b + 10];
+  } else if (kind === 'qsinfo' && m.qsHead && m.qsPanel) {
+    box = [Math.min(m.qsHead.x, m.qsPanel.x) - 8,
+      Math.min(m.qsHead.y, m.qsPanel.y) - 8,
+      Math.max(m.qsHead.r, m.qsPanel.r) + 8,
+      Math.max(m.qsHead.b, m.qsPanel.b) + 8];
+  }
+  return box;
+};
+
+const boxes = {};
 
 for (const job of jobs) {
   await send('Emulation.setDeviceMetricsOverride', {
@@ -184,7 +277,8 @@ for (const job of jobs) {
   });
   consoleErrors = [];
   await send('Page.navigate', { url: job.url });
-  const expr = job.kind === 'quickstart' ? quickstartExpr : spinExpr;
+  const expr = (job.kind === 'quickstart' || job.kind === 'qsinfo')
+    ? quickstartExpr : (job.kind === 'device' ? deviceExpr : spinExpr);
   let last = null;
   let ok = false;
   const deadline = Date.now() + 45000;
@@ -198,23 +292,45 @@ for (const job of jobs) {
   }
   if (!ok) throw new Error(`capture did not settle for ${job.url}: ${JSON.stringify(last)}`);
 
-  if (job.kind === 'spin') {
-    await send('Runtime.evaluate', {
-      expression: `(() => {
-        const card = document.querySelector('.test-card[data-test="model-spin"]');
-        const scrub = card && card.querySelector('[data-scrub]');
-        if (!scrub) return false;
-        scrub.value = '10';
-        scrub.dispatchEvent(new Event('input', { bubbles: true }));
-        return true;
-      })()`
+  if (job.kind === 'spin' || job.kind === 'evidence') {
+    const r = await send('Runtime.evaluate', {
+      expression: scrub, returnByValue: true, awaitPromise: true
     });
+    if (!r.result || !r.result.value) throw new Error('frame scrub did not run');
+  }
+  if (job.kind === 'evidence') {
+    const r = await send('Runtime.evaluate', {
+      expression: openEvidence, returnByValue: true, awaitPromise: true
+    });
+    if (!r.result || !r.result.value) throw new Error('evidence disclosure did not open');
+  }
+  if (job.kind === 'qsinfo') {
+    const r = await send('Runtime.evaluate', {
+      expression: openInfo, returnByValue: true, awaitPromise: true
+    });
+    if (!r.result || !r.result.value) throw new Error('result info did not open');
   }
 
-  await sleep(250);
+  await sleep(350);
   if (consoleErrors.length) {
     throw new Error(`console errors for ${job.url}: ${consoleErrors.join(' | ')}`);
   }
+
+  const measured = await send('Runtime.evaluate', {
+    expression: measureExpr, returnByValue: true
+  });
+  const m = measured.result.value;
+  const raw = boxFor(job.kind, m, job.w, job.h);
+  const clamp = (b) => [Math.max(0, b[0]), Math.max(0, b[1]),
+    Math.min(job.w, b[2]), Math.min(job.h, b[3])].map((v) => Math.round(v));
+  if (job.kind === 'device') {
+    boxes['device-hero'] = clamp(raw.hero);
+    boxes['device-panel'] = clamp(raw.panel);
+  }
+  const box = clamp(raw.panel || raw);
+  boxes[job.out.split('/').pop()] = box;
+  console.log(`  ${job.out} ready: ${JSON.stringify(last)} crop=${box.join(',')}` +
+    (job.kind === 'device' ? ` hero=${boxes['device-hero'].join(',')}` : ''));
 
   // Flush the final DOM/canvas paint before grabbing the surface.
   await send('Runtime.evaluate', {
@@ -225,8 +341,8 @@ for (const job of jobs) {
     format: 'png', fromSurface: true, captureBeyondViewport: false
   });
   writeFileSync(job.out, Buffer.from(shot.data, 'base64'));
-  console.log(`  ${job.out} ready: ${JSON.stringify(last)}`);
 }
+writeFileSync(process.env.CROP_BOXES, JSON.stringify(boxes, null, 2));
 ws.close();
 JS
 
@@ -261,18 +377,19 @@ stop_chrome() {
   CHROME_PID=""
 }
 
-printf 'capturing 3D Workloads (CDP wait)\n'
+printf 'capturing 3D Workloads and result guidance (CDP wait)\n'
 start_chrome
-CDP_PORT="$CDP_PORT" node "$TMP/capture-live.mjs" \
-  "$SHOTS/model-spin-desktop.png" 1440 2200 2 spin "$BASE/?demo=model-spin&model=human&static=1" \
-  "$SHOTS/model-spin-mobile.png"   390 2500 2 spin "$BASE/?demo=model-spin&model=human&static=1"
+CROP_BOXES="$TMP/crop-boxes.json" CDP_PORT="$CDP_PORT" node "$TMP/capture-live.mjs" \
+  "$SHOTS/device-desktop.png"         1280 1120 2 device  "$BASE/?panel=device&static=1" \
+  "$SHOTS/model-spin-desktop.png"     1440 1100 2 spin    "$BASE/?demo=model-spin&model=human&static=1" \
+  "$SHOTS/model-spin-evidence.png"    1440 1500 2 evidence "$BASE/?demo=model-spin&model=human&static=1" \
+  "$SHOTS/model-spin-mobile.png"       390  844 2 spin    "$BASE/?demo=model-spin&model=human&static=1" \
+  "$SHOTS/quickstart-info-desktop.png" 1280 1000 2 qsinfo "$BASE/?panel=quickstart&static=1" \
+  "$SHOTS/quickstart-info-mobile.png"   390  844 2 qsinfo "$BASE/?panel=quickstart&static=1"
 stop_chrome
 
-printf 'capturing static screenshots\n'
-shoot device-desktop.png   1280 1120 "?panel=device&static=1"
-
 printf 'composing contact sheet and cropping for print\n'
-python3 - "$SHOTS" "$ROOT" <<'PY'
+python3 - "$SHOTS" "$ROOT" "$TMP/crop-boxes.json" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -280,6 +397,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 shots = Path(sys.argv[1])
 root = Path(sys.argv[2])
+boxes = json.loads(Path(sys.argv[3]).read_text())
 manifest = json.loads((root / "web/manifest.json").read_text())
 spin = next(t for t in manifest["tests"] if t.get("kind") == "spin")
 models = spin["models"]
@@ -294,16 +412,36 @@ def crop(src, out, box, dpr=2):
     print(f"  {out} {piece.width}x{piece.height}")
 
 
+def crop_measured(src, out, dpr=2):
+    """Crop using the live bounding box measured during capture."""
+    if src not in boxes:
+        raise SystemExit(f"missing measured crop box for {src}")
+    crop(src, out, boxes[src], dpr)
+    print(f"    box {tuple(boxes[src])}")
+
+
 # Device desktop: main column (title/device/actions), and a tight cover hero.
-crop("device-desktop.png", "crop-device-hero.png",  (370, 20, 805, 540))
-crop("device-desktop.png", "crop-device-panel.png", (370, 20, 805, 810))
+crop("device-desktop.png", "crop-device-hero.png", boxes["device-hero"])
+print(f"    box {tuple(boxes['device-hero'])}")
+crop("device-desktop.png", "crop-device-panel.png", boxes["device-panel"])
+print(f"    box {tuple(boxes['device-panel'])}")
 
-# 3D Workloads card: header, picker, live frame, Play/Verify, scrubber and the
-# 50/50 PASS line. This is the page-3 lead figure.
-crop("model-spin-desktop.png", "crop-model-spin.png", (462, 178, 878, 815))
+# Tests workbench: workload heading, three-way tabs, focused card, verdict and
+# the closed "View evidence" control. Page-3 lead figure.
+crop_measured("model-spin-desktop.png", "crop-model-spin.png")
 
-# Mobile: bottom flight strip from the same 3D run.
-crop("model-spin-mobile.png", "crop-flight-bar.png", (0, 2452, 390, 2500))
+# The same card after "View evidence" is opened: expected/observed hashes, host
+# wall time and counters are only laid out in this state.
+crop_measured("model-spin-evidence.png", "crop-model-evidence.png")
+
+# Quickstart "How to read a result" control with its dialog open.
+crop_measured("quickstart-info-desktop.png", "crop-quickstart-info.png")
+
+# Phone captures at the documented 390x844 CSS viewport. Full-height copies are
+# kept for review; the flight strip stays a tight print crop.
+crop("model-spin-mobile.png", "crop-phone-workbench.png", (0, 0, 390, 844))
+crop("quickstart-info-mobile.png", "crop-phone-info.png", (0, 0, 390, 844))
+crop("model-spin-mobile.png", "crop-flight-bar.png", (0, 794, 390, 844))
 
 # Four-model 2x2 golden contact sheet, labelled in the image.
 #
@@ -453,15 +591,18 @@ printf '%s' "$text" | grep -q "Page 4 of 4" || fail "PDF is missing the final pa
 # Verify the Quickstart tab now that the PDF exists: iframe + download link.
 printf 'verifying Quickstart tab (CDP)\n'
 start_chrome
-CDP_PORT="$CDP_PORT" node "$TMP/capture-live.mjs" \
+CROP_BOXES="$TMP/crop-boxes-verify.json" CDP_PORT="$CDP_PORT" node "$TMP/capture-live.mjs" \
   "$SHOTS/quickstart-tab.png" 1280 900 2 quickstart "$BASE/?panel=quickstart&static=1"
 stop_chrome
 
 printf '\nquickstart.pdf: %s pages, %s bytes\n' "$pages" "$(wc -c < "$PDF" | tr -d ' ')"
 printf 'screenshots in %s:\n' "$SHOTS"
-for f in device-desktop.png model-spin-desktop.png model-spin-mobile.png \
+for f in device-desktop.png model-spin-desktop.png model-spin-evidence.png \
+         model-spin-mobile.png quickstart-info-desktop.png quickstart-info-mobile.png \
          crop-device-hero.png crop-device-panel.png crop-model-spin.png \
-         crop-model-contact-sheet.png crop-flight-bar.png quickstart-tab.png; do
+         crop-model-evidence.png crop-quickstart-info.png crop-phone-workbench.png \
+         crop-phone-info.png crop-model-contact-sheet.png crop-flight-bar.png \
+         quickstart-tab.png; do
   [ -f "$SHOTS/$f" ] && printf '  %-30s %s bytes\n' "$f" "$(wc -c < "$SHOTS/$f" | tr -d ' ')"
 done
 printf 'done\n'
