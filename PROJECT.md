@@ -66,7 +66,7 @@ The portal integration owner registered `cp-livive-net/` from `git@github.com:jp
 
 ## GLES capability profile (M0–M4)
 
-The OpenGL ES initiative is implemented on branch `feature/gles-profile` as the new [`poc/gles`](poc/gles) crate (`lodolite-gles`). The workload-driven profile is [docs/gles-profile.md](docs/gles-profile.md); dispatch and path ownership are in [docs/gles-m1-m3-plan.md](docs/gles-m1-m3-plan.md). The crate is `#![no_std]` plus `alloc`, forbids `unsafe`, and has no external production dependencies; `lodolite-raster` is a test-only baseline dependency. This is a capability profile, not an ES 3.2 conformance claim. Geometry shaders, tessellation, ASTC/ETC2, cube-map arrays, multiview, transform feedback and occlusion queries remain deliberately out of scope.
+The OpenGL ES initiative is implemented on `main` as the new [`poc/gles`](poc/gles) crate (`lodolite-gles`). The workload-driven profile is [docs/gles-profile.md](docs/gles-profile.md); dispatch and path ownership are in [docs/gles-m1-m3-plan.md](docs/gles-m1-m3-plan.md). The crate is `#![no_std]` plus `alloc`, forbids `unsafe`, and has no external production dependencies; `lodolite-raster` is a test-only baseline dependency. This is a capability profile, not an ES 3.2 conformance claim. Geometry shaders, tessellation, ASTC/ETC2, cube-map arrays, multiview, transform feedback and occlusion queries remain deliberately out of scope.
 
 | Stage | Status and owner | Editable paths | Verification / evidence | Blockers or next action |
 |---|---|---|---|---|
@@ -81,9 +81,11 @@ From the workspace root, the acceptance gate is `cargo test --workspace --locked
 
 ## GPU web panel (V1)
 
-The first device-first web panel is implemented on `main` for
-<https://lodolite-gpu.livive.net/>. The UX and interface contract are recorded
-in [`docs/WEB_PANEL.md`](docs/WEB_PANEL.md).
+The first device-first web panel is implemented and live on `main` for
+<https://lodolite-gpu.livive.net/>. The panel version is `0.1.0`; the harness
+contract is `lodolite.gpu.harness/1`, the wasm ABI is `1`, and each build keeps
+its own generated id and hash. The UX and interface contract are recorded in
+[`docs/WEB_PANEL.md`](docs/WEB_PANEL.md).
 
 | Surface | Owner | Paths | Evidence |
 |---|---|---|---|
@@ -102,4 +104,4 @@ and both tests; `pdfinfo web/quickstart.pdf` reports 4 pages; no console errors
 and no external requests. The independent reviewer accepted the local panel on
 2026-12-08 after checking wasm reproduction, both test hashes, desktop and
 390 px layouts, the Quickstart PDF, recovery paths, CSP/network scope, and the
-absence of fake data. The live URL is verified after deployment.
+absence of fake data. The live URL was verified after deployment.

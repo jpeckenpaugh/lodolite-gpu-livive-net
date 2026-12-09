@@ -1,7 +1,9 @@
-# GLES M1–M3 dispatch plan (PM working document)
+# GLES M1–M3 dispatch plan (historical PM working document)
 
 Companion to `docs/gles-profile.md`. This file records the PM's assignment
-boundaries so parallel agents do not collide. It is not an acceptance record.
+boundaries for the M1–M3 waves so parallel agents did not collide. It is not an
+acceptance record. M4 is documented in [`gles-glsl.md`](gles-glsl.md); the
+current accepted status is in [`gles-profile.md`](gles-profile.md).
 
 ## Path ownership
 

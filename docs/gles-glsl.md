@@ -1,6 +1,6 @@
 # Lodolite GLES — restricted GLSL ES 3.00 front end (M4)
 
-Status: **vertical slice implemented on `feature/gles-glsl`.** This is a
+Status: **vertical slice implemented and accepted on `main`.** This is a
 capability profile, not a conformance claim. The subset was chosen so the
 Lodolite 2D workloads can be expressed in shader source while the pipeline
 stays deterministic and snapshot-safe. Constructs outside the grammar below

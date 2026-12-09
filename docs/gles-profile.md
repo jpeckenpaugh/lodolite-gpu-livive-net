@@ -1,7 +1,7 @@
-# Lodolite GLES profile — M0 to M3
+# Lodolite GLES profile — M0 to M4
 
-Status: **M0–M3 accepted by the PM after independent review; M4 implemented on
-`feature/gles-glsl`.** This document is the PM dispatch contract for the
+Status: **M0–M4 accepted by the PM after independent review and merged to
+`main`.** This document is the PM dispatch contract for the
 OpenGL ES capability initiative. It is
 intentionally a *capability profile*, not an ES 3.2 conformance claim. "3.2.6" is
 a revision of the 3.2 specification; the feature set was frozen in 2015. We adopt

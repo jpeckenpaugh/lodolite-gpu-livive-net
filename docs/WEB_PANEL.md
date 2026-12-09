@@ -1,9 +1,9 @@
 # Lodolite GPU web panel — UX and interface plan
 
-Status: **V1 implemented and independently accepted 2026-12-08.** Live at
-<https://lodolite-gpu.livive.net/>.
+Status: **V1 (panel 0.1.0, ABI 1) implemented and independently accepted
+2026-12-08.** Live at <https://lodolite-gpu.livive.net/>.
 Owner: PM. Implementation split between a wasm-bridge owner, a frontend owner,
-and a documentation/PDF owner. Independent review before deployment.
+and a documentation/PDF owner. Independent review completed before deployment.
 
 ## 1. Goal
 
