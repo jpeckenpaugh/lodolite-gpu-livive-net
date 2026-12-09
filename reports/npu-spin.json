@@ -1,0 +1,401 @@
+{
+  "initiative": "npu-spin",
+  "stage": "G-npu - native golden frames",
+  "pass": true,
+  "format": "LGSP v1",
+  "resolution": [
+    320,
+    320
+  ],
+  "frames": 50,
+  "triangles": 786,
+  "vertices": 2358,
+  "camera": {
+    "projection": "orthographic",
+    "position": [
+      1.918988,
+      3.715724,
+      2.740599
+    ],
+    "target": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "ortho_height": 2.9,
+    "yaw_deg": 35.0,
+    "pitch_deg": 48.0,
+    "distance": 5.0,
+    "convention": "right-handed look-at; +X right, +Y up, +Z toward viewer at yaw=0"
+  },
+  "animation": {
+    "frames": 50,
+    "fps": 10,
+    "duration_seconds": 5.0,
+    "spin_axis": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "angle_formula": "theta_i = 2*pi*i/50, i=0..49",
+    "rotation": "right-handed rotation about +Y before the camera view"
+  },
+  "inputs": {
+    "bin": {
+      "path": "fixtures/npu-spin/npu_spin.bin",
+      "sha256": "3e1b949a795ac6f50ad989a14ddcf92469c0d092815b76c4acd27c7831ee49e3",
+      "size_bytes": 40912
+    },
+    "source": {
+      "name": "Meshy_AI_Lodolite_NPU_is_a_Deterministic_zero_20261209_texture.glb",
+      "sha256": "59325ddfd18ffa2b36e8c62036742e4eb33a9d241a51321722f9f54c0807e9b3",
+      "size_bytes": 109462656,
+      "note": "source GLB is not committed and was not re-read"
+    }
+  },
+  "outputs": {
+    "frames_dir": "fixtures/npu-spin/frames",
+    "manifest": "fixtures/npu-spin/npu_spin.json",
+    "report": "reports/npu-spin.json",
+    "png_count": 50,
+    "png_total_bytes": 605709,
+    "png_min_bytes": 7907,
+    "png_max_bytes": 13626
+  },
+  "sequence_rgba_sha256": "cea169ec99385c93804e49d60029856e0d9ea5b064a5b22915eb9f92ef467dd2",
+  "frame_hashes": [
+    {
+      "index": 0,
+      "angle_deg": 0.0,
+      "raw_sha256": "a53184f73a2550fbaaea219aaef75f99075e61c006c12a2f65c1d1b82506d81d",
+      "png_sha256": "d5074f7a1750418447afda6eb981baf197b289feb4163b9ba3d7010cf682e7a1"
+    },
+    {
+      "index": 1,
+      "angle_deg": 7.2,
+      "raw_sha256": "004fa798533effc4ccdac7b04449fb0846bcf0b77b6c0eba782d31d73585e60c",
+      "png_sha256": "6c999b4dd80849254af08a6c52005c0096efa6a02195de54b994f7043aa17010"
+    },
+    {
+      "index": 2,
+      "angle_deg": 14.4,
+      "raw_sha256": "cc7c2bf0d7b82431cf2fb9a0e45b9420c11f97b215c67e1135cfc347f8b4bb8f",
+      "png_sha256": "4fdba1d048b3ed1f5494420ab9bbdd7966e20768f01596217724ac0f865e5a69"
+    },
+    {
+      "index": 3,
+      "angle_deg": 21.6,
+      "raw_sha256": "9ad32cf69baea1c005b66fa8a23957719b5db5b0e9d2dc25ff7ffadf989c4966",
+      "png_sha256": "71cfeec872149ce2f4b11ab3700e3e550962259eab6fa0f0d5db69c5ed09c45f"
+    },
+    {
+      "index": 4,
+      "angle_deg": 28.8,
+      "raw_sha256": "eff888c438a26ea15fb73218459561343e4168769bc58ef08ec8dbce2fd3e180",
+      "png_sha256": "de3abf838301a2519f780272f4d8dc20c1f245a66456c81d14ab66a6d1d2399b"
+    },
+    {
+      "index": 5,
+      "angle_deg": 36.0,
+      "raw_sha256": "442845a71cd37dc32d91558eebfc425fa8379538a2520273e17ffe0eb4a1de42",
+      "png_sha256": "484898889e15164794a0fa4d495beee5689a1b2e6940e24c630127b8670db92c"
+    },
+    {
+      "index": 6,
+      "angle_deg": 43.2,
+      "raw_sha256": "72326c29028f0317649f4cb79de530f4ab40824f1027da8a6b8915da13311f98",
+      "png_sha256": "c11aa268ea7dacc0ec82620db7f65abf8faf5e36b82bb4c42f274038db469822"
+    },
+    {
+      "index": 7,
+      "angle_deg": 50.4,
+      "raw_sha256": "76eb4686b0d1993da49348db81a98eca7f88f6c926c1c6ba745ef55e89eeccab",
+      "png_sha256": "6c3ea7193f59d53f6432669982519cf12cefe87bc437bf1c75d87427c78ceb81"
+    },
+    {
+      "index": 8,
+      "angle_deg": 57.6,
+      "raw_sha256": "f6bf8028ab49e49c81aebc068caedb0cba0b1b673ef21e35748593cb30ff2c4a",
+      "png_sha256": "7d309313419b9c99deb1d013e7cf9daec3b9d4853530d94b50ede5815b8d4c20"
+    },
+    {
+      "index": 9,
+      "angle_deg": 64.8,
+      "raw_sha256": "136ee11cf148e08949055a0dc01f031cdc112e4cdf02d86172f388a5e270c410",
+      "png_sha256": "876fa2cd4edc7e5384979d1e5eaf44d1f6fe969ed3ac7d45d85518accbe449ae"
+    },
+    {
+      "index": 10,
+      "angle_deg": 72.0,
+      "raw_sha256": "99c8130581df1c4a4ab16872a676ef5c06ce37721abc48e8419319dddc5f45be",
+      "png_sha256": "ed70d6fb63cc3149489cbc04ac688d6b6a005c33a29cabdfc99e84747a4b7174"
+    },
+    {
+      "index": 11,
+      "angle_deg": 79.2,
+      "raw_sha256": "14badacce0f1cf831a2165fb793f7150453d9c3b822db6ec26bad58608f496ff",
+      "png_sha256": "7afce75b5451d5c83155564ba844cd4e0b1a6c8ec4980c881a56581ecab5cb48"
+    },
+    {
+      "index": 12,
+      "angle_deg": 86.4,
+      "raw_sha256": "599d40b71c405feee098db4d700be4b869bc5a1a23c1725817088d794654c6d2",
+      "png_sha256": "775b06f09643e860ac8593272b5230f9231556b5ae18ee9e7ca51f42e7765cfa"
+    },
+    {
+      "index": 13,
+      "angle_deg": 93.6,
+      "raw_sha256": "fb433ad78825f6b011ce71d5d63b268f0734c19395c65520a03687710bc65650",
+      "png_sha256": "8825154a99e1b62cfd7e3ae5ee300560acdfd48e1cf056d5f85c9b3d5dc377a4"
+    },
+    {
+      "index": 14,
+      "angle_deg": 100.8,
+      "raw_sha256": "1c86e889f4a15ec82093dd4696c4e03c1d8b8f1db9438fb4f04ded927d8118e0",
+      "png_sha256": "1977f5737be0abfe298c312460fc15595bc694100af8c611563a4b82adcda0bc"
+    },
+    {
+      "index": 15,
+      "angle_deg": 108.0,
+      "raw_sha256": "0e27020dfb78d58f0e15bcf6b4a4589cc67031c78973d4c3a03c58e2dddc93ac",
+      "png_sha256": "3ab4354d1c20dfa2dd2952ee61187e0974071b81a799326a2f88619248730ca6"
+    },
+    {
+      "index": 16,
+      "angle_deg": 115.2,
+      "raw_sha256": "f387c6d7ed9f8210b7a60252fdc0d0afe069a64490e396b5fa8d177c6fa33981",
+      "png_sha256": "e733be7750269a36840458863a150923c9f5acb25576f56ac0ec75699a38dd16"
+    },
+    {
+      "index": 17,
+      "angle_deg": 122.4,
+      "raw_sha256": "937d614c18cac50cc3f3e29008eb1c95d1572e54e1e1952d6cdbec1443d83ff9",
+      "png_sha256": "1d213d7b7db4cd21d5749917bea68053804c760ec8b56639bbfe699446614959"
+    },
+    {
+      "index": 18,
+      "angle_deg": 129.6,
+      "raw_sha256": "34e0809f8a460490db6223dffbb3cc2c80d57627b1ccc0916d1b01930693bfd9",
+      "png_sha256": "369fd3049ed72f860eb619afdc6aec6f87f2431d9a854d0f3ffdb4545b722686"
+    },
+    {
+      "index": 19,
+      "angle_deg": 136.8,
+      "raw_sha256": "00e12acfe2be8518a880f018e2e12d052d1d5d6db4d1848aea4a70e254909199",
+      "png_sha256": "1eedbde4ae5c80e496a6808ad9169727dbc1f924ed988b73a37e2f30a4d07c02"
+    },
+    {
+      "index": 20,
+      "angle_deg": 144.0,
+      "raw_sha256": "1da7aa9e685182b0a50ce1c19b301b5d9f59256d73a6c18b20458978eb0abc24",
+      "png_sha256": "aeb3c9e02bd62d19286e7cc908f34b3189f610c2c1684b7ba2a2eaf9bbf69513"
+    },
+    {
+      "index": 21,
+      "angle_deg": 151.2,
+      "raw_sha256": "e9985f0b10088d53a7c5e58d433c53538e720d327f51a849ce7c85597d5ac80a",
+      "png_sha256": "c1ff1509d1615c634a38cf1cfd4a342074a091828a6bba4661a069e4c4d1efa8"
+    },
+    {
+      "index": 22,
+      "angle_deg": 158.4,
+      "raw_sha256": "f0d430968b636f8c9d035894a69ff08fc0a99e40d5d12b88d0a3d3ea4911af7d",
+      "png_sha256": "2350436238c860564c9548f9cfa128c7948efbe6e3b0d9192fcafd5255d7bfb8"
+    },
+    {
+      "index": 23,
+      "angle_deg": 165.6,
+      "raw_sha256": "c29ba9ea2e78bd52a9fe64b4bace291b12138a1c3bfd575c436eca99544a35e3",
+      "png_sha256": "fc77e2da28771de0ab111852b0c0ee7a598057ce570c48a18050500754c226cd"
+    },
+    {
+      "index": 24,
+      "angle_deg": 172.8,
+      "raw_sha256": "82d77433189c49052e0a21a7423cfd1235e3c2c1f96a1ca9dffe05a7057b7c97",
+      "png_sha256": "f0acfe3fb8444acc53c8eb298683bda4a3c53d4114355037ab5cd2e9ad593614"
+    },
+    {
+      "index": 25,
+      "angle_deg": 180.0,
+      "raw_sha256": "6091482357020290cb033a98f8cfa6e74c076d1204b69b3697bc958e606aca68",
+      "png_sha256": "feb7bb6a7311b56af5b06c0c0b64234ea0a2ecc3b4110c579a0c3b556c70b68c"
+    },
+    {
+      "index": 26,
+      "angle_deg": 187.2,
+      "raw_sha256": "ad24ee36be374a88766946e202ca81309b3c2f18ca0d0a0c676997380599ce1c",
+      "png_sha256": "ed2ce7adcdda4a3c134e3b1db8f72b86901f9a024eb2257793419f1c88ad616c"
+    },
+    {
+      "index": 27,
+      "angle_deg": 194.4,
+      "raw_sha256": "655c011f5349f86169be152c4ebfbfec5270fd5aaf6c0f7a6da69e89aa436dfa",
+      "png_sha256": "fef9e4dc6a4797b2823186feadc455d29637d8bdbf41fc7995dc29c33b8d07df"
+    },
+    {
+      "index": 28,
+      "angle_deg": 201.6,
+      "raw_sha256": "be4852a32468282593e8355ed9b5dfd94349d9f89ae34449db3cea5f750ac480",
+      "png_sha256": "073752fea8227a66c95817273fbb0fc64e3dd41280927890df7f573edc5dbe16"
+    },
+    {
+      "index": 29,
+      "angle_deg": 208.8,
+      "raw_sha256": "b4d430be45306df80649e70e30fcd9a12756f86c0bbf9ffdc3c4305191af9188",
+      "png_sha256": "51d653a8d62e7075ba2725c378f20c38111e3f5ca62546b14518267b35c53478"
+    },
+    {
+      "index": 30,
+      "angle_deg": 216.0,
+      "raw_sha256": "45388c1975b440fd6d164739ec31d439dfeec026c65d33c60accdff9b2eed9b8",
+      "png_sha256": "401d1f6cd312845f14fc3e2622d5c6bf6d762b632c0279b353618b67b7074856"
+    },
+    {
+      "index": 31,
+      "angle_deg": 223.2,
+      "raw_sha256": "e7acf47b0d398eeaa2255a935404cc79c62c0bfddb86a16a53a2613ac0b36f3e",
+      "png_sha256": "40f4802b5cd15d61d231c64d143da5f1e8a0ccab7f2f32f4e85dbac1344b7522"
+    },
+    {
+      "index": 32,
+      "angle_deg": 230.4,
+      "raw_sha256": "23b57dd11bde2c605584cea7f81957d45a72993c8ffa0e51b147008acbcf0cb3",
+      "png_sha256": "38a55f44ceb2849de813826a3bb83669f3a3dbb0ae9cab54099e81e9d950ea77"
+    },
+    {
+      "index": 33,
+      "angle_deg": 237.6,
+      "raw_sha256": "67fe71259b543d3ccf5ed6de011def20b7888aecfa3a6bb12f8749acc33ffbda",
+      "png_sha256": "b4d0bdcc46466d0baa4df4d387831f33b505a3fe288ba5d8dbeb13a3f8860ca4"
+    },
+    {
+      "index": 34,
+      "angle_deg": 244.8,
+      "raw_sha256": "059023c0de2d61b3a99c146649b83283f2037cd677e25767de78d39e4a722aee",
+      "png_sha256": "237634332590b086eb990842042d066250a36d92e9f1911ad43f4b2683f02fce"
+    },
+    {
+      "index": 35,
+      "angle_deg": 252.0,
+      "raw_sha256": "edb6c8fe9f5853b51f9b8f6f66091de644ecd30dcbd75dc7e4cc268bd6e9067a",
+      "png_sha256": "65149fda585cd7a0f824980dea10d1ff21cc325295a38c85c9c3a0aeadc6489d"
+    },
+    {
+      "index": 36,
+      "angle_deg": 259.2,
+      "raw_sha256": "318eaac0de24c60551826a9c974373f0531f34050403aafd63b42ea32dd34aae",
+      "png_sha256": "1e762d5a63e02928e1d47b362e503443bcea921f550b5d0031f555f38e48438e"
+    },
+    {
+      "index": 37,
+      "angle_deg": 266.4,
+      "raw_sha256": "e7a9423a5ab7c8d22e5dbfaec397ba01c4dd4f70935a23d339c75ce736fc6932",
+      "png_sha256": "b1b7d64d1f9267e72af18e8f32477d76fa7e88a4d007f08aaa976690a3775991"
+    },
+    {
+      "index": 38,
+      "angle_deg": 273.6,
+      "raw_sha256": "20133044ad4388d0d5e44e79a23493f856d7962f93000f4abed3eb8d4e5f4224",
+      "png_sha256": "360f68c6a0774a1ee02036f720935241acb9b6a2c57554a0d8e33f5178c19e70"
+    },
+    {
+      "index": 39,
+      "angle_deg": 280.8,
+      "raw_sha256": "5ec6cbd418d4cb52ef83e7d83fb58bd0a39eb8287d04b5d75dc3fb34b840a124",
+      "png_sha256": "c345bf7f882edff9d935bd7e6541a37f59e4ed808201ff75f7dfa0b1bc6457b5"
+    },
+    {
+      "index": 40,
+      "angle_deg": 288.0,
+      "raw_sha256": "74182b1bc59d32396b8d46421bc7233619c02e6321cd196d3c42c1467e691513",
+      "png_sha256": "412f5b4437afde3fb073a8994807da2309f5fea00f092c55cd6c016d6d9aaf2b"
+    },
+    {
+      "index": 41,
+      "angle_deg": 295.2,
+      "raw_sha256": "4f0aeae17389b2ca24c90b3fd77e3b95a78c512d2a9e15570655ab4a226cf488",
+      "png_sha256": "df9766c4154e23d517417fcc53b22c703b115e20062fa18657dbf4ecc57462d8"
+    },
+    {
+      "index": 42,
+      "angle_deg": 302.4,
+      "raw_sha256": "ab2db3d96f4635ce92bdded2ad3bc1a5b41522e643e92dac19e5f1ca7eca45cd",
+      "png_sha256": "891e0025b5310f4da67b1e8da2d75b5df39b8e27e87706841da81fe88131410e"
+    },
+    {
+      "index": 43,
+      "angle_deg": 309.6,
+      "raw_sha256": "0fad710a46b8eacd6361210def329fe20a9f32a843c80c8cbeeac452d1a0d642",
+      "png_sha256": "a024759d29b345bc31cd177efdf12c2fbdb9038a5c39ce43ac65c8489ea85d00"
+    },
+    {
+      "index": 44,
+      "angle_deg": 316.8,
+      "raw_sha256": "af8de757eafcd123549ea896ea148100215059ee43cbfe94bc82c4421f07c8f5",
+      "png_sha256": "b71d868091e9a1b41fb3ca49eb1f59bf12d4a5e8f73a7d2f24ffeff189922ede"
+    },
+    {
+      "index": 45,
+      "angle_deg": 324.0,
+      "raw_sha256": "30195d1206e59028997442a36751ea4bf5e0cf42b7a39e0b544c7d7e1f4d6ce1",
+      "png_sha256": "500217240e638f9dde1d79f5b025bf32bd0b4006f1f29f2b43e394fe873408c6"
+    },
+    {
+      "index": 46,
+      "angle_deg": 331.2,
+      "raw_sha256": "805cb7d984885fd2a74d0949556bc09209f9c42a1cec3a6eec95ef71d95ebaac",
+      "png_sha256": "129a3892b2690c7e1b6b5b8fb3d2d073043d4ef76e9507930aa9678480acf0ab"
+    },
+    {
+      "index": 47,
+      "angle_deg": 338.4,
+      "raw_sha256": "1e1e80b9e09468548c17b67399c9ffe43eecb225d940aaa98b25192d0a2a9f7f",
+      "png_sha256": "a83b25fd3f883a89157867757162a859d8e89dce0eaccddb59a0f1cc22b3ce33"
+    },
+    {
+      "index": 48,
+      "angle_deg": 345.6,
+      "raw_sha256": "26b8fb2a09eca22200b4f0b7f68a7ad15861f02b1d0febdb58a4af2df4397674",
+      "png_sha256": "ae3647205e8b592e0e239eee9323baf2c6873d7e77bcb3eb924b13a76c3257cb"
+    },
+    {
+      "index": 49,
+      "angle_deg": 352.8,
+      "raw_sha256": "b7b607f5b4335ea7a99a452a3d694b2b19090ed5660e3e9d88cdd310c2ffc2f3",
+      "png_sha256": "7ecf7588d9182ec7faf4759eabd7d820317375267a0c0360ffda9657d01ec121"
+    }
+  ],
+  "checks": {
+    "snapshot_restore_frame_25_to_26": "self-test PASS frame25 cdc4fe04dbf9117f frame26 03d7204038c4b440 restored-identical",
+    "determinism": {
+      "runs": 2,
+      "byte_identical": true,
+      "first_difference": null
+    },
+    "manifest_check": "python3 tools/model_spin_frames.py --fixture fixtures/npu-spin --check -> CHECK PASS frames=50"
+  },
+  "toolchain": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "python": "3.9.6",
+    "pillow": "11.3.0",
+    "platform": "macOS-27.0.1-arm64-arm-64bit"
+  },
+  "timings": {
+    "note": "host wall-clock, measured outside the deterministic frame loop; includes cargo build cache",
+    "render_wall_ms": 1730.0,
+    "convert_wall_ms": 456.1,
+    "generate_process_total_s": 4.89
+  },
+  "commands": {
+    "render": "python3 tools/model_spin_frames.py --fixture fixtures/npu-spin --render --determinism --quiet",
+    "check": "python3 tools/model_spin_frames.py --fixture fixtures/npu-spin --check",
+    "self_test": "cargo run -q -p lodolite-gles --locked --offline --example model_spin -- --bin fixtures/npu-spin/npu_spin.bin --out /tmp/model-spin/npu-spin/self-test-explicit --camera-pos 1.918988,3.715724,2.740599 --camera-target 0,0,0 --up 0,1,0 --ortho-height 2.9 --background 8,10,18,255 --frames 50 --width 320 --height 320 --self-test"
+  },
+  "visual_review": "Frames 0/25/49 inspected at 320x320: the square package slab, raised central die and 16x16 bump array all remain visible, with the carrier frame and radial bond-wire tones reading cleanly. Frame 0 and frame 49 are near-identical, confirming loop continuity at 352.8/0 deg; frame 25 shows the 180 deg view with the same die/array from the opposite side. The deliberately aliased die grid keeps the array visible at this resolution and per-face colour."
+}
