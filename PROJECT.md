@@ -170,7 +170,9 @@ Evidence: the extended CDP harness reported 119 assertions passed at
 gate independently. Closed Quickstart removes 148–305 px of content and closed
 test cards remove about 256–272 px, with no horizontal overflow. Screenshots
 and the extended harness reference are in
-[`reports/ux-2026-12-09/`](reports/ux-2026-12-09/). No version change.
+[`reports/ux-2026-12-09/`](reports/ux-2026-12-09/). No version change. Deployed
+from `4f4658d`; hosted run `48273175503` passed and the live `index.html`,
+`web/panel.js` and `web/panel.css` match the commit byte for byte.
 
 ## Model Spin (3D)
 
