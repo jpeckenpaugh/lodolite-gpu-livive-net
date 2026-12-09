@@ -527,6 +527,7 @@
 
   function selectScreen(name, opts) {
     const target = ['device', 'tests', 'quickstart', 'about'].indexOf(name) >= 0 ? name : 'device';
+    if (target !== 'quickstart') closeReadInfo({ restoreFocus: false });
     if (target !== 'tests') stopAllSpins();
     $$('.screen').forEach((section) => {
       section.hidden = section.dataset.screen !== target;
@@ -535,10 +536,16 @@
       if (btn.dataset.screen === target) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
     });
-    const heading = $('.screen[data-screen="' + target + '"] h1');
-    if (opts && opts.focusHeading && heading) {
-      heading.setAttribute('tabindex', '-1');
-      heading.focus({ preventScroll: true });
+    const screen = $('.screen[data-screen="' + target + '"]');
+    const heading = screen && $('h1', screen);
+    if (opts && opts.focusHeading) {
+      // Phones hide the Tests title block, so fall back to the visible screen
+      // itself rather than leaving focus on the navigation or on <body>.
+      const targetEl = heading && heading.getClientRects().length ? heading : screen;
+      if (targetEl) {
+        targetEl.setAttribute('tabindex', '-1');
+        targetEl.focus({ preventScroll: true });
+      }
     }
     if (window.matchMedia('(max-width: 1023px)').matches) {
       window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -2014,13 +2021,29 @@
 
   /* ── Panel wiring ───────────────────────────────────────────────────── */
 
+  function closeReadInfo(options) {
+    const button = $('#readInfoBtn');
+    const panel = $('#readInfoPanel');
+    if (!panel || panel.hidden) return;
+    const restoreFocus = !options || options.restoreFocus !== false;
+    const focusedInside = panel.contains(document.activeElement);
+    // Move focus out before hiding the panel so the browser's hidden-focus
+    // fix-up cannot land on <body> after the destination has been focused.
+    if (!restoreFocus && focusedInside && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    panel.hidden = true;
+    if (button) button.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && button) button.focus({ preventScroll: true });
+  }
+
   function wireReadInfo() {
     const button = $('#readInfoBtn');
     const panel = $('#readInfoPanel');
     if (!button || !panel) return;
     const closeButton = $('[data-read-close]', panel);
 
-    function setOpen(open) {
+    function setOpen(open, options) {
       if (open === !panel.hidden) return;
       if (open) {
         panel.hidden = false;
@@ -2031,9 +2054,7 @@
           panel.focus({ preventScroll: true });
         }
       } else {
-        panel.hidden = true;
-        button.setAttribute('aria-expanded', 'false');
-        button.focus({ preventScroll: true });
+        closeReadInfo(options);
       }
     }
 
@@ -2043,13 +2064,13 @@
     document.addEventListener('click', (event) => {
       if (panel.hidden) return;
       if (panel.contains(event.target) || button.contains(event.target)) return;
-      setOpen(false);
+      setOpen(false, { restoreFocus: false });
     });
 
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || panel.hidden) return;
       event.preventDefault();
-      setOpen(false);
+      setOpen(false, { restoreFocus: true });
     });
   }
 

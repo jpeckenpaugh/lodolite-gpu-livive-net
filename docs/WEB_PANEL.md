@@ -100,8 +100,10 @@ four verdict explanations are on demand:
   no explanations are laid out while it is closed.
 - Activating it opens a named, non-modal dialog anchored under the control on
   wide screens and presented as a bottom sheet on phones. Focus moves into the
-  dialog on open; `Esc`, the close button or an outside click closes it and
-  returns focus to the `(i)` button. Focus is not trapped.
+  dialog on open. `Esc` and the close button close it and return focus to the
+  `(i)` button; an outside click closes it without moving focus. Leaving
+  Quickstart closes it without restoring focus to the now-hidden control. Focus
+  is not trapped.
 - The four rows (Not run, Running, Verified, Failed) remain the panel's only
   content. The info control and close button are at least 44 px on coarse
   pointers, and the open sheet has no horizontal overflow at 390 px.
