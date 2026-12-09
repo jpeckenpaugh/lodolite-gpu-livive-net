@@ -46,7 +46,7 @@ white empty page
 | **Device** | status pill, build/version, health, limits, primary actions, test cards |
 | **Tests** | workload tabs for 3D Workloads (four model spins), Reference frame and Checkers parity; one focused work area, verdict, evidence disclosure |
 | **Instruments** | compute/coverage, traffic, velocity, parity; desktop/wide-tablet rail, portrait/mobile flight strip |
-| **Quickstart** | embedded 4-page PDF + download; primary reference for new/returning visitors |
+| **Quickstart** | embedded 4-page PDF + download, with on-demand "Reading a result" guidance; primary reference for new/returning visitors |
 | **About** | UI/hypervisor/ABI/renderer versions, wasm hash, toolchain chain, source links |
 
 The **Device** screen is the landing screen after boot. Top-level navigation is
@@ -66,24 +66,45 @@ cards:
   `N/N frames match`; Reference reports a single-frame result; Checkers reports
   `3/3 full frames match` and states that its preview is a cropped board while
   three full 1280 × 720 frames are hashed.
-- **Evidence.** `Evidence & provenance` is an inline disclosure. It carries
-  expected and observed hashes in full (wrapped, never horizontally scrolled),
-  fixture and sequence pins, stats parity, host wall time scoped to the run and
-  simulated cycles labelled virtual. On a mismatch the control label becomes
+- **Evidence.** A completed card shows its verdict and the `View evidence`
+  control; expected and observed hashes, host wall time, counters and the
+  `Evidence & provenance` body stay inside the disclosure until it opens. The
+  facts remain live while hidden, so they are current when revealed. The body
+  carries hashes in full (wrapped, never horizontally scrolled), fixture and
+  sequence pins, stats parity, host wall time scoped to the run and simulated
+  cycles labelled virtual. On a mismatch the control label becomes
   `Inspect mismatch evidence`; failures also offer a retry.
 - **Currency.** Switching workload or model clears the badge, observed values
   and verdict so a prior PASS is never inherited. Instruments keep the last run's
   readings but mark them `Prior run` and name the current selection until a new
   run completes. `Run all` still runs each workload in sequence.
 - **Focus.** Opening evidence moves focus to its summary. `Esc` closes the
-  disclosure and restores focus to the summary. Workload tabs support arrow,
-  Home and End navigation. Touch targets are at least 44 px on coarse pointers.
+  disclosure and restores focus to the evidence toggle; the summary is visually
+  hidden in the closed card so focus is never stranded there. Workload tabs
+  support arrow, Home and End navigation. Touch targets are at least 44 px on
+  coarse pointers.
 - **Breakpoints.** At 1024 px and wider the navigation rail and instrument rail
   sit beside the work area; on short landscape tablets the rendered frame is
   capped at `40vh` so controls and verdict remain visible. Below 1024 px the rail
   becomes a top segmented control and instruments move to the flight strip.
   Below 600 px the Tests title block and explanation collapse; the frame is
   capped at 220 px so workload, frame, action and verdict lead the screen.
+
+### 3.2 Quickstart result guidance (2026-12-09)
+
+The Quickstart tab keeps the `Reading a result` heading and its guide, but the
+four verdict explanations are on demand:
+
+- A labelled `(i)` button follows the heading. It is a real button with the
+  accessible name `How to read a result`, `aria-expanded` and `aria-controls`;
+  no explanations are laid out while it is closed.
+- Activating it opens a named, non-modal dialog anchored under the control on
+  wide screens and presented as a bottom sheet on phones. Focus moves into the
+  dialog on open; `Esc`, the close button or an outside click closes it and
+  returns focus to the `(i)` button. Focus is not trapped.
+- The four rows (Not run, Running, Verified, Failed) remain the panel's only
+  content. The info control and close button are at least 44 px on coarse
+  pointers, and the open sheet has no horizontal overflow at 390 px.
 
 ## 4. Visual language
 
