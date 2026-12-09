@@ -202,7 +202,8 @@ the ARM appliance. The browser appliance still depends on B28d.
 - Compact asset: **370 triangles / 1,110 soup vertices / 19,280 bytes**,
   source GLB SHA-256 `a18f2607…bc6251`, bin SHA-256 `0790fca3…f655a`.
 - Golden frames: 50 × 320×320, raw sequence SHA-256
-  `807339c9c00af0f7754bcc5998817d7f4dab002a3f7aae20867552d1446baa57`.
+  `5c70c72f32b2b503705eb522fe1470e2f66f8792408edb908291530447b951e7`
+  after the transparent-background adjustment.
 - Native and wasm both report **50/50**, byte-identical to the fixture.
 - Snapshot/restore at frame 25 reproduces frame 26; a truncated fixture and an
   altered hash/angle fail the gates.
@@ -213,11 +214,12 @@ the ARM appliance. The browser appliance still depends on B28d.
 ### Wave 2 result (2026-12-09)
 
 - Four assets: gem 370 tris, NPU board 786, Human 1,200, Buddha 1,996.
-- Four 50-frame golden sets; sequences:
-  `807339c9…baa57`, `cea169ec…f467dd2`, `6df63444…d1063120`,
-  `c96b4fe7…f243114`.
+- Four 50-frame golden sets on a transparent `(0,0,0,0)` background; sequences:
+  `5c70c72f…951e7`, `2f9116be…e8d3a`, `82020feb…b496`,
+  `ada1903c…e4a258`.
 - One top-of-Tests 3D Workloads card with a 4-model picker, per-model 50/50
-  verification, playback, scrubber and golden toggle.
+  verification, playback, scrubber and golden toggle; the canvas/golden preview
+  uses a checkerboard so alpha is visible.
 - 200-frame wasm smoke gate (5,361 assertions); independent review ACCEPT.
 - Wasm 302,951 bytes; panel `0.1.0`, ABI `1`.
 
@@ -250,7 +252,8 @@ de-risking worked.
 ## 8. Decisions (locked 2026-12-09)
 
 1. **320×320**, square.
-2. Opaque background `(8,10,18,255)`.
+2. Transparent background `(0,0,0,0)` — alpha 0, not white. The web preview and
+   PDF use a checkerboard to make the alpha visible.
 3. **Y-axis spin** with a fixed 3/4 camera tilt; revisit only if edge-on frames
    read poorly.
 4. **Native golden master first**; an independent CPU scalar oracle is a

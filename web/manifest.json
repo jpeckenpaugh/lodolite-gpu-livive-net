@@ -4,10 +4,10 @@
     "minVersion": "0.1.0"
   },
   "build": {
-    "id": "wasm-20261209-050833",
+    "id": "wasm-20261209-060654",
     "renderer": "cad3580",
-    "wasmSha256": "7f47c1daf58c5eaa69169747dd2ca73a5e7f0de19f77e8967152ecc8c841426b",
-    "builtAt": "2026-12-09T05:08:33Z",
+    "wasmSha256": "148965c941b2412b5064b4d45615f6ddd1713406ca4604fa82a8f8d99ecb5c71",
+    "builtAt": "2026-12-09T06:06:54Z",
     "toolchain": {
       "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
       "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
@@ -46,28 +46,28 @@
           "label": "Lodolite gem",
           "fixture": "fixtures/gem-spin/gem_spin.json",
           "framesDir": "fixtures/gem-spin/frames",
-          "expectedSequence": "807339c9c00af0f7754bcc5998817d7f4dab002a3f7aae20867552d1446baa57"
+          "expectedSequence": "5c70c72f32b2b503705eb522fe1470e2f66f8792408edb908291530447b951e7"
         },
         {
           "id": "npu",
           "label": "NPU board",
           "fixture": "fixtures/npu-spin/npu_spin.json",
           "framesDir": "fixtures/npu-spin/frames",
-          "expectedSequence": "cea169ec99385c93804e49d60029856e0d9ea5b064a5b22915eb9f92ef467dd2"
+          "expectedSequence": "2f9116bee76374f3caed8143e65f6a3ce62da60a618b606e06052ed83aae8d3a"
         },
         {
           "id": "human",
           "label": "Human-in-the-Loop",
           "fixture": "fixtures/human-spin/human_spin.json",
           "framesDir": "fixtures/human-spin/frames",
-          "expectedSequence": "6df63444298ea2353cc0d8bcc5c4c93d6536f82a0baf8e0c69d5e789d1063120"
+          "expectedSequence": "82020feb3d31751e9d35b9d3fc414b01b707db319fd55dc65ada1a9d65a2b496"
         },
         {
           "id": "buddha",
           "label": "Digital Buddha",
           "fixture": "fixtures/buddha-spin/buddha_spin.json",
           "framesDir": "fixtures/buddha-spin/frames",
-          "expectedSequence": "c96b4fe7fb6fec342f9f8693a3aab1d27afe0292e76c03a959b395034f243114"
+          "expectedSequence": "ada1903c4c306a5edf63aa1e1fe1d83aec2c29a9f6458141bf92714dd9e4a258"
         }
       ]
     },

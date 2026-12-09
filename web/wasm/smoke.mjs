@@ -12,12 +12,22 @@ import { fileURLToPath } from "node:url";
 
 const WASM_URL = new URL("../lodolite_gpu_web.wasm", import.meta.url);
 const WASM_PATH = fileURLToPath(WASM_URL);
+const MANIFEST_URL = new URL("../manifest.json", import.meta.url);
+const MANIFEST_PATH = fileURLToPath(MANIFEST_URL);
 
 const REFERENCE_HASH = "0x09bf7db223e17525";
 const CHECKERS_HASHES = [
   "6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85",
   "3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31",
   "0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+];
+
+// Alpha-inclusive sequence pins shared with web/manifest.json and the fixtures.
+const SPIN_SEQUENCES = [
+  "5c70c72f32b2b503705eb522fe1470e2f66f8792408edb908291530447b951e7",
+  "2f9116bee76374f3caed8143e65f6a3ce62da60a618b606e06052ed83aae8d3a",
+  "82020feb3d31751e9d35b9d3fc414b01b707db319fd55dc65ada1a9d65a2b496",
+  "ada1903c4c306a5edf63aa1e1fe1d83aec2c29a9f6458141bf92714dd9e4a258",
 ];
 
 const REQUIRED = [
@@ -64,6 +74,7 @@ function hex(bytes) {
 const bytes = await readFile(WASM_PATH);
 const { instance } = await WebAssembly.instantiate(bytes, {});
 const exports = instance.exports;
+const manifest = JSON.parse(await readFile(MANIFEST_PATH, "utf8"));
 
 for (const name of REQUIRED) {
   ok(typeof exports[name] === "function", `missing export ${name}`);
@@ -93,6 +104,23 @@ function checkFrame(width, height) {
   equal(exports.gpu_frame_len(), width * height * 4, "frame length");
   const ptr = exports.gpu_frame_ptr();
   ok(ptr >= 0 && ptr + width * height * 4 <= memory.buffer.byteLength, "frame pointer in bounds");
+}
+
+// Scan the RGBA frame the hashes cover, so a regression that drops the alpha
+// channel (or fills the background) fails separately from a hash mismatch.
+function alphaStats(width, height) {
+  const ptr = exports.gpu_frame_ptr();
+  const bytes = new Uint8Array(memory.buffer, ptr, width * height * 4);
+  let transparent = 0;
+  let opaque = 0;
+  let partial = 0;
+  for (let index = 3; index < bytes.length; index += 4) {
+    const alpha = bytes[index];
+    if (alpha === 0) transparent += 1;
+    else if (alpha === 255) opaque += 1;
+    else partial += 1;
+  }
+  return { transparent, opaque, partial, corner: bytes[3] };
 }
 
 function checkStats(label, stats, expectedInstances) {
@@ -170,6 +198,16 @@ for (let model = 0; model < MODELS.length; model += 1) {
   equal(frames.length, 50, `${spec.id}: fixture frame count`);
   ok(typeof fixture.sequence_rgba_sha256 === "string" &&
     fixture.sequence_rgba_sha256.length === 64, `${spec.id}: fixture sequence pin`);
+  equal(fixture.sequence_rgba_sha256, SPIN_SEQUENCES[model], `${spec.id}: alpha-inclusive sequence`);
+  const spinTest = (manifest.tests || []).find((test) => test.id === "model-spin");
+  ok(spinTest && Array.isArray(spinTest.models), "manifest: model-spin models");
+  const manifestModel = spinTest.models.find((entry) => entry.id === spec.id);
+  ok(manifestModel, `manifest: ${spec.id} entry`);
+  equal(manifestModel.expectedSequence, SPIN_SEQUENCES[model],
+    `manifest: ${spec.id} expectedSequence`);
+  const background = fixture.frame && fixture.frame.background;
+  ok(Array.isArray(background) && background.join(",") === "0,0,0,0",
+    `${spec.id}: fixture background is transparent (0,0,0,0)`);
 
   let mismatches = 0;
   for (let frame = 0; frame < 50; frame += 1) {
@@ -184,6 +222,10 @@ for (let model = 0; model < MODELS.length; model += 1) {
       }
     }
     checkFrame(320, 320);
+    const alpha = alphaStats(320, 320);
+    ok(alpha.transparent > 0, `${spec.id}(${frame}): transparent pixels present`);
+    ok(alpha.opaque > 0, `${spec.id}(${frame}): opaque model pixels present`);
+    if (frame === 0) equal(alpha.corner, 0, `${spec.id}(0): corner alpha is clear`);
     stats = readStats();
     checkStats(`${spec.id}(${frame})`, stats, 1);
     equal(stats[0], 1, `${spec.id}(${frame}): draws`);

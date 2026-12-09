@@ -1217,9 +1217,12 @@ fn render_spin(model: u32, frame: u32) -> Result<[u8; 32], Error> {
     let scene = spin_scene(model)?;
     let before = scene.ctx.counters();
 
+    // Transparent background by default: the panel composites the RGBA frame
+    // over a checkerboard so the alpha channel is visible. Reference and
+    // Checkers clears stay opaque.
     scene
         .ctx
-        .clear(ClearMask::ALL, rgba([8, 10, 18, 255]), 1.0, 0)?;
+        .clear(ClearMask::ALL, rgba([0, 0, 0, 0]), 1.0, 0)?;
     scene.ctx.use_program(scene.program)?;
     let mvp = spin_mul(&spec.view_projection, &spin_rotation(frame));
     scene.ctx.set_uniform_mat4("u_mvp", &mvp)?;

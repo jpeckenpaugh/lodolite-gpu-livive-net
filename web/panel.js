@@ -666,7 +666,7 @@
       '<header class="test-head">' +
         '<div><h3 id="test-title-' + escapeHtml(test.id) + '">' + escapeHtml(test.label || test.id) + '</h3>' +
         '<p class="sub">' + escapeHtml(test.width + ' × ' + test.height) + ' · ' +
-          escapeHtml(frames + ' frames · 10 fps') + ' · SHA-256</p></div>' +
+          escapeHtml(frames + ' frames · 10 fps') + ' · RGBA α · SHA-256</p></div>' +
         '<span class="badge" data-badge>Not run</span>' +
       '</header>' +
       picker +
@@ -676,7 +676,8 @@
             '<canvas data-canvas width="' + (test.width || 320) + '" height="' + (test.height || 320) + '" ' +
               'aria-label="' + escapeHtml(initial.label + ' live GPU frame') + '"></canvas>' +
           '</div>' +
-          '<figcaption>GPU live · <span data-model-name>' + escapeHtml(initial.label) + '</span></figcaption>' +
+          '<figcaption>GPU live · <span data-model-name>' + escapeHtml(initial.label) + '</span>' +
+            ' · <span class="alpha-note">transparent α</span></figcaption>' +
         '</figure>' +
         '<figure class="spin-frame spin-golden" data-golden-wrap hidden>' +
           '<img data-golden width="' + (test.width || 320) + '" height="' + (test.height || 320) + '" ' +

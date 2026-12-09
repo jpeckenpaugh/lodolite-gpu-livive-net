@@ -115,10 +115,13 @@ and live at <https://lodolite-gpu.livive.net/?demo=model-spin> in one top-of-Tes
 
 | Asset | Triangles | Golden sequence |
 |---|---:|---|
-| Lodolite gem | 370 | `807339c9…baa57` |
-| NPU board | 786 | `cea169ec…f467dd2` |
-| Human-in-the-Loop | 1,200 | `6df63444…d1063120` |
-| Digital Buddha | 1,996 | `c96b4fe7…f243114` |
+| Lodolite gem | 370 | `5c70c72f…951e7` |
+| NPU board | 786 | `2f9116be…e8d3a` |
+| Human-in-the-Loop | 1,200 | `82020feb…b496` |
+| Digital Buddha | 1,996 | `ada1903c…e4a258` |
+
+All four spin goldens use a transparent `(0,0,0,0)` background; model pixels are
+alpha 255. The panel previews alpha with a checkerboard.
 
 | Surface | Evidence |
 |---|---|
