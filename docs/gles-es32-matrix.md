@@ -192,17 +192,30 @@ spin-model/frame metadata and frame/hash/stats pointers. There is no
 `gpu_create_context`, `gpu_create_program_from_source`, `gpu_dispatch` or
 `gpu_snapshot`.
 
-One discrepancy worth recording: `web/panel.js` validates the manifest schema,
-ABI and test pins, but never reads the `capabilities` object (a grep for
-`capab` in `web/panel.js` returns no hits). The flags are declarative metadata
-today, not boot gates.
+These flags gate boot rather than decorate the manifest. `web/panel.js`
+requires the object to be present with boolean known flags and checks both
+directions before it renders any test card or reveals the panel:
+
+- every declared test must map to an enabled capability (`reference` →
+  `reference`, `checkers` → `checkers`, `model-spin`/`kind: "spin"` →
+  `modelSpin`); otherwise boot refuses with `CAPABILITY_MISMATCH`;
+- every `true` flag must have a panel handler and its exports. `reference`,
+  `checkers`, `gemSpin` and `modelSpin` do; `compute`, `glsl` and `snapshot`
+  have no handler, so a `true` value refuses boot with
+  `CAPABILITY_UNSUPPORTED` instead of being ignored;
+- a missing or non-boolean known flag refuses boot with `CAPABILITY_INVALID`.
+
+The recovery panel names the offending test or flag. Unknown flags are
+ignored, and the flags add no ABI surface.
 
 What the native crate supports but the browser does not expose:
 
 - The GLSL subset (`create_program_from_source`) is used internally by the spin
   workloads in `web/wasm/src/lib.rs` but there is no caller-facing compile API.
 - Compute (`compute.rs`), the debug wrapper (`debug.rs`) and snapshot/restore
-  have no wasm exports or manifest flags.
+  have no wasm exports. Their manifest flags (`compute`, `snapshot`) are
+  `false`; `glsl` is also `false` because there is no caller-facing compile
+  API. A `true` value for any of the three refuses boot.
 - The panel’s 3D cards exercise depth testing, sRGB/alpha and the GLSL spin
   shader indirectly; the ES-style API itself stays behind the fixed exports.
 
@@ -237,8 +250,11 @@ The admission gate is quoted from `docs/gles-profile.md:220` ([profile](gles-pro
 7. **Debug coverage** (`poc/gles/src/debug.rs:158-213`). M3 acceptance names bad-enum and
    incomplete-FBO messages; only invalid handles are tested.
 8. **Browser exposure** (`web/manifest.json:25-33`). If any of the above ships
-   in the panel, the bridge and manifest need a new export and capability flag;
-   the panel currently does not read those flags at all.
+   in the panel, the bridge needs the new export and the panel needs its
+   capability handler before the manifest flag can be set `true`; a `true`
+   flag without a handler already refuses boot with `CAPABILITY_UNSUPPORTED`,
+   and a declared test with its flag `false` refuses boot with
+   `CAPABILITY_MISMATCH`.
 
 ## Discrepancies found between docs and code
 
@@ -258,6 +274,6 @@ The admission gate is quoted from `docs/gles-profile.md:220` ([profile](gles-pro
   barriers”; the implementation is two built-in workloads with a no-op public
   `barrier` (`poc/gles/src/compute.rs:470`), which is consistent with the
   recorded caveats but narrower than the tier wording suggests.
-- `docs/README.md` describes the live web panel but does not record that the
-  panel never reads the manifest’s `capabilities` object; this document records
-  that.
+- `docs/README.md` describes the live web panel but does not record that its
+  manifest capability flags are enforced at boot; this document records the
+  contract under [Web exposure](#web-exposure).
