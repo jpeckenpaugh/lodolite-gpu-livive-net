@@ -963,12 +963,33 @@
     const fixture = await loadGemFixture(card.test);
     const ex = state.instance.exports;
     const test = card.test;
-    const total = Math.min(
-      Number(test.frames) || fixture.frames.length,
-      fixture.frames.length,
-      ex.gpu_gem_frames() >>> 0
-    );
-    const expected = fixture.frames.slice(0, total).map((entry) =>
+
+    // The gate is the full declared loop. The manifest, the golden fixture and
+    // the wasm device must agree exactly; never narrow verification to the
+    // shortest of the three.
+    const declaredFrames = Number(test.frames);
+    const fixtureFrames = fixture.frames.length;
+    const deviceFrames = ex.gpu_gem_frames() >>> 0;
+    if (declaredFrames !== fixtureFrames || declaredFrames !== deviceFrames) {
+      throw new RunError('GEM_FRAME_COUNT_MISMATCH',
+        'manifest.frames == fixture.frames == gpu_gem_frames()',
+        'manifest ' + declaredFrames + ' · fixture ' + fixtureFrames + ' · device ' + deviceFrames,
+        'The manifest, the golden fixture and the wasm device disagree on the ' +
+        'frame count. Verification is refused rather than narrowed to a subset.');
+    }
+    const total = declaredFrames;
+
+    const expectedSequence = String(test.expectedSequence || '').toLowerCase();
+    const fixtureSequence = String(fixture.sequence_rgba_sha256 || '').toLowerCase();
+    if (!expectedSequence || expectedSequence !== fixtureSequence) {
+      throw new RunError('GEM_SEQUENCE_MISMATCH',
+        expectedSequence || '(manifest expectedSequence)',
+        fixtureSequence || '(fixture sequence_rgba_sha256)',
+        'The fixture sequence pin does not match the manifest; the golden set ' +
+        'is not the one this build was verified against.');
+    }
+
+    const expected = fixture.frames.map((entry) =>
       String(entry && entry.raw_sha256 ? entry.raw_sha256 : '').toLowerCase());
 
     stopSpinPlayback(id);

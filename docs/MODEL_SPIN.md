@@ -1,8 +1,9 @@
 # Model Spin — 3D animation and golden-frame initiative
 
-Status: **proposed; not started.** This is a trial plan for the first 3D demo in
-the Lodolite GPU web panel, with the longer-term target of doing the same for
-all four Meshy models in `/Users/jarad/git/lodolite-3d-models`.
+Status: **Trial v0 (gem spin) implemented and independently accepted
+2026-12-09.** Wave 2 (the other three models) is next. The Quickstart PDF is
+intentionally not updated yet; it will be synced once the model-spin work is
+complete. Panel version remains `0.1.0`.
 
 Related: [`WEB_PANEL.md`](WEB_PANEL.md), [`gles-profile.md`](gles-profile.md),
 [`gles-glsl.md`](gles-glsl.md). The panel version remains `0.1.0`; this
@@ -194,22 +195,35 @@ the ARM appliance. The browser appliance still depends on B28d.
    mismatch.
 6. Snapshot/restore at frame 25 reproduces the next frame exactly.
 7. Native and wasm hashes match.
-8. The Quickstart PDF gains a small 3D section/filmstrip; decide whether it
-   remains 4 pages or becomes 5.
+8. The Quickstart PDF gains a small 3D section/filmstrip; deliberately deferred
+   until the model-spin work is complete.
+
+### Trial v0 result (2026-12-09)
+
+- Compact asset: **370 triangles / 1,110 soup vertices / 19,280 bytes**,
+  source GLB SHA-256 `a18f2607…bc6251`, bin SHA-256 `0790fca3…f655a`.
+- Golden frames: 50 × 320×320, raw sequence SHA-256
+  `807339c9c00af0f7754bcc5998817d7f4dab002a3f7aae20867552d1446baa57`.
+- Native and wasm both report **50/50**, byte-identical to the fixture.
+- Snapshot/restore at frame 25 reproduces frame 26; a truncated fixture and an
+  altered hash/angle fail the gates.
+- Panel: Gem spin card with play/pause, scrubber, Verify 50, golden toggle, and
+  50/50 status. Wasm build `wasm-20261209-040627`, panel `0.1.0`, ABI `1`.
+- PDF/docs: Quickstart intentionally not updated yet.
 
 ## 6. Work packages
 
-| Package | Deliverable | Depends on |
-|---|---|---|
-| **S0 — 3D smoke test** | 12-triangle hand-authored gem/cube spin through GLSL + depth, 50 frames, hash loop | — |
-| **A — asset ablation** | `gem_spin.bin` + `gem_spin.json`, palette, bounds, source hash | S0 |
-| **B — native golden** | `gem_spin` example, PNG frames, manifest, determinism/snapshot checks | A |
-| **C — web bridge/card** | `gpu_run_gem`, Gem spin card, 50/50 verification, canvas playback | B |
-| **D — docs/PDF** | `docs/` update, Quickstart section/figure, regeneration script | C |
-| **E — all four models** | generic `model-spin` manifest and selector; NPU, Human, Buddha | C |
+| Package | Deliverable | Depends on | Status |
+|---|---|---|---|
+| **S0 — 3D smoke test** | 12-triangle hand-authored gem/cube spin through GLSL + depth, 50 frames, hash loop | — | done |
+| **A — asset ablation** | `gem_spin.bin` + `gem_spin.json`, palette, bounds, source hash | S0 | done |
+| **B — native golden** | `gem_spin` example, PNG frames, manifest, determinism/snapshot checks | A | done |
+| **C — web bridge/card** | `gpu_run_gem`, Gem spin card, 50/50 verification, canvas playback | B | done |
+| **D — docs/PDF** | 4-page Quickstart sync, 3D figure/section, screenshot refresh | all model spins | deferred |
+| **E — all four models** | generic `model-spin` manifest and selector; NPU, Human, Buddha | C | next |
 
-S0 is the real first step: it proves the 3D path with a trivial mesh before
-spending time on decimation or textures.
+S0 proved the 3D path with a trivial mesh before decimation or textures; that
+de-risking worked.
 
 ## 7. Risks and mitigations
 
@@ -223,20 +237,22 @@ spending time on decimation or textures.
 | PDF length | Add a 3D figure to the existing pages or make a 5-page guide |
 | Scope creep into a general 3D engine | Stay with one spinning mesh, one camera, one light, one background |
 
-## 8. Open questions
+## 8. Decisions (locked 2026-12-09)
 
-1. Confirm **320×320** (or state 320×240).
-2. Opaque neutral background, or transparent key for compositing?
-3. Y-axis spin, or a tilted axis that shows the gem's facets better?
-4. Do we want a CPU scalar oracle in the first trial, or accept the native
-   golden master for now?
-5. Should the Quickstart remain 4 pages, or expand to 5 for the 3D section?
-6. Do we generalize the scene format to all four models immediately, or keep
-   `gem_spin` specific until the gem trial passes?
+1. **320×320**, square.
+2. Opaque background `(8,10,18,255)`.
+3. **Y-axis spin** with a fixed 3/4 camera tilt; revisit only if edge-on frames
+   read poorly.
+4. **Native golden master first**; an independent CPU scalar oracle is a
+   follow-up, not a blocker.
+5. Quickstart remains **4 pages**; PDF sync is deferred until the model-spin work
+   is complete.
+6. Keep `gem_spin` specific until the trial passes; it has passed, so the next
+   step is to generalize to `model-spin` for the other three models.
 
 ## 9. Recommendation
 
-Start with **S0**, then the gem. Do not start with the human/Buddha models; they
-are the hardest reduction problem. The gem trial gives us the pipeline, the
-golden-frame format, the web card and the PDF figure. Once it is green, the same
-pattern extends to the other three models with different reduction profiles.
+Trial v0 is accepted. Move to **Wave 2**: generalize the asset/manifest/loader,
+then ablate the NPU board, Human-in-the-Loop and Digital Buddha in parallel.
+Leave the Quickstart PDF untouched until all four spins are ready, then do one
+deliberate PDF/screenshot sync.

@@ -1,14 +1,15 @@
 # Gem Spin asset
 
 Compact, deterministic low-poly version of the Lodolite gem for the 320×320
-GPU spin demo. The source GLB is not committed. Only the three generated files
-below, plus `tools/gem_spin_prepare.py`, are part of this fixture.
+GPU spin demo. The source GLB is not committed. The fixture contains the compact
+asset, its metadata, a preview, and the 50 golden frames:
 
 | File | Purpose |
 |---|---|
 | `gem_spin.bin` | `LGSP` v1 triangle soup: positions, indices, one RGBA colour per face |
-| `gem_spin.json` | source pin, reduction/colour metadata, palette, camera, frame/spin parameters |
+| `gem_spin.json` | source pin, reduction/colour metadata, palette, camera, frame/spin parameters, per-frame hashes |
 | `preview.png` | 320×320 static frame-0 preview (not a golden frame) |
+| `frames/00.png … 49.png` | 50 lossless 320×320 golden frames |
 
 The asset is **370 triangles** and **1,110 unwelded vertices**, in **19,280
 bytes**. The source mesh is 388,304 triangles / 203,435 vertices, read from:
@@ -89,7 +90,7 @@ The metadata fixes the scene contract for the native/web renderers:
 
 `preview.png` is frame 0, rendered with the per-face palette colours using a
 back-to-front painter at 4× supersampling and Lanczos downsample. It is an
-inspection aid only; B owns the golden frame hashes.
+inspection aid only, not one of the golden frames.
 
 ## Reproduce
 
@@ -124,4 +125,25 @@ Check the metadata syntax with:
 python3 -m json.tool fixtures/gem-spin/gem_spin.json >/dev/null
 ```
 
-Do not add golden frame hashes to `gem_spin.json` here; package B owns those.
+## Golden frames
+
+`frames/00.png … 49.png` are the native golden frames. Each entry in
+`gem_spin.json` records:
+
+- `raw_sha256` — canonical hash over the 320×320 RGBA8 bytes (409,600 bytes).
+- `png_sha256` — hash of the committed PNG file, for file integrity.
+- `angle_deg` — the frame's Y rotation.
+
+The manifest also pins `sequence_rgba_sha256` over the concatenated raw frames.
+Use raw hashes for GPU/native parity; PNG hashes can depend on the Pillow/zlib
+version used to write the file.
+
+Regenerate and verify with package B's tool:
+
+```sh
+python3 tools/gem_spin_frames.py --render --determinism
+python3 tools/gem_spin_frames.py --check
+```
+
+The native renderer is `poc/gles/examples/gem_spin.rs`; the evidence report is
+`reports/gem-spin.json`.
