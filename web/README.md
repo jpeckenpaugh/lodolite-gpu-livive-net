@@ -31,9 +31,21 @@ sh web/quickstart.sh            # regenerate screenshots + 4-page PDF
 python3 -m http.server 8000     # local: http://localhost:8000/
 ```
 
+Local UX/behaviour checks live in `tools/ux-verify/`. They boot the committed
+panel in headless Chrome and assert navigation, model runs, evidence, recovery,
+focus and three viewports:
+
+```sh
+sh tools/ux-verify/run.sh       # 149 assertions; OUT=... keeps captures
+```
+
+They are a local tool, not part of the CI static gate. See
+`tools/ux-verify/README.md` for requirements and overrides.
+
 Requirements: Rust `wasm32-unknown-unknown`, `wasm-opt`, Python 3 + Pillow,
 Node 22+ (the quickstart screenshot wait uses built-in WebSocket/CDP), Chrome at
-the documented macOS path for `quickstart.sh`.
+the documented macOS path for `quickstart.sh`. `tools/ux-verify/run.sh` needs
+Node 22+, `python3`, `curl` and a Chrome/Chromium binary.
 
 ## Manifest and ABI
 

@@ -73,6 +73,9 @@ node web/wasm/smoke.mjs          # 5,785 assertions, 4 x 50 spin frames
 sh web/build.sh --check
 sh web/quickstart.sh             # regenerates screenshots + 4-page PDF
 
+# Local panel UX/behaviour checks (headless Chrome, not CI)
+sh tools/ux-verify/run.sh        # 149 assertions; OUT=... keeps captures
+
 # Local panel
 python3 -m http.server 8000
 # http://localhost:8000/?demo=model-spin
@@ -90,6 +93,9 @@ Deploy is a push to `main`; GitHub Pages serves `main` root at
 - `web/manifest.json` — live build, capabilities, tests and model sequence pins.
 - `poc/gles/tests/` — M0 through GLSL and the 3D smoke/gem regressions.
 - `web/wasm/smoke.mjs` — wasm ABI, hashes, alpha and 200-frame spin gate.
+- `tools/ux-verify/` — local headless-Chrome UX/behaviour checks (149
+  assertions); not a CI gate.
+- `reports/ux-2026-12-09/` — the 2026-12-09 UX pass captures and `results.json`.
 
 ## Conventions and guardrails
 
