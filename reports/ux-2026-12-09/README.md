@@ -21,6 +21,6 @@ not acceptance by itself; see `PROJECT.md` for the register entry.
   `tests-{closed,open}-phone` screenshots in this folder are the follow-up
   states; `tools/ux-verify/drive.mjs` is the extended harness.
 - **Deliberately not covered:** a real hash mismatch against tampered goldens
-  (fixtures are protected) and the 390 px Quickstart guide captures, which were
-  frozen for this pass. The committed guide is visually older than the new
-  layout; regenerate it once through `web/quickstart.sh`.
+  (fixtures are protected). The Quickstart guide was frozen for the UX pass, then
+  refreshed in `c0f584e`/`38cde9e`; the current PDF and captures are regenerated
+  by `web/quickstart.sh`.
