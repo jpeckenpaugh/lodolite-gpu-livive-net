@@ -125,12 +125,17 @@ await evaluate('document.querySelector("[data-test=\\"model-spin\\"] [data-run]"
 await waitFor('document.querySelector("[data-test=\\"model-spin\\"] [data-spin-status]").textContent.includes("50/50 frames match")');
 const phonePass = await evaluate(`(() => {
   const c = document.querySelector('.test-card[data-test="model-spin"]');
+  const vis = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   return {
     badge: c.querySelector('[data-badge]').textContent,
     status: c.querySelector('[data-spin-status]').textContent,
     observed: c.querySelector('[data-observed]').textContent,
     model: c.querySelector('[data-model-name]').textContent,
     evidenceLabel: c.querySelector('[data-evidence-toggle]').textContent,
+    evidenceOpen: c.querySelector('[data-evidence]').open,
+    summaryVisible: vis(c.querySelector('[data-evidence] summary')),
+    factsVisible: vis(c.querySelector('.test-facts')),
+    countersVisible: vis(c.querySelector('[data-counters]')),
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth
   };
@@ -139,6 +144,9 @@ results.phoneGem = phonePass;
 assert(/PASS/.test(phonePass.badge), 'gem shows PASS', phonePass);
 assert(phonePass.status === '50/50 frames match', 'gem verdict says 50/50 frames match', phonePass);
 assert(phonePass.observed.startsWith('✓ 50/50'), 'gem observed says 50/50', phonePass);
+assert(!phonePass.evidenceOpen && !phonePass.summaryVisible &&
+  !phonePass.factsVisible && !phonePass.countersVisible,
+  'completed 3D card shows only the verdict and View evidence control', phonePass);
 assert(phonePass.scrollWidth <= phonePass.innerWidth, 'no horizontal overflow after 3D run at 390', phonePass);
 assert(consoleErrors.length === 0, 'no console errors on phone 3D run', consoleErrors);
 assert(externalRequests().length === 0, 'no external requests on phone 3D run', externalRequests());
@@ -150,11 +158,22 @@ await sleep(150);
 const evidenceOpen = await evaluate(`(() => {
   const c = document.querySelector('.test-card[data-test="model-spin"]');
   const d = c.querySelector('[data-evidence]');
+  const vis = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   return { open: d.open, focus: document.activeElement.tagName + ':' + document.activeElement.textContent.trim(),
+    summaryVisible: vis(c.querySelector('[data-evidence] summary')),
+    factsVisible: vis(c.querySelector('.test-facts')),
+    countersVisible: vis(c.querySelector('[data-counters]')),
+    observed: c.querySelector('[data-observed]').textContent.trim(),
+    ms: c.querySelector('[data-ms]').textContent,
     text: d.querySelector('[data-detail]').textContent };
 })()`);
 results.evidence = evidenceOpen;
 assert(evidenceOpen.open, 'evidence opens from the result');
+assert(evidenceOpen.summaryVisible && evidenceOpen.factsVisible && evidenceOpen.countersVisible,
+  'opened evidence reveals the summary, facts and counters', evidenceOpen);
+assert(evidenceOpen.observed.startsWith('✓ 50/50') && /ms/.test(evidenceOpen.ms),
+  'opened evidence shows the completed run values', evidenceOpen);
+assert(evidenceOpen.text.indexOf('—') < 0, 'opened evidence carries the run provenance', evidenceOpen);
 assert(/wall time.*50-frame verification/i.test(evidenceOpen.text), 'evidence names host wall-time scope', evidenceOpen.text.slice(0, 300));
 assert(/Simulated device cycles/i.test(evidenceOpen.text), 'evidence names simulated cycles', evidenceOpen.text.slice(0, 300));
 await shot('tests-evidence-phone.png');
@@ -163,11 +182,21 @@ await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Esca
 const afterEsc = await evaluate(`(() => {
   const c = document.querySelector('.test-card[data-test="model-spin"]');
   const d = c.querySelector('[data-evidence]');
-  return { open: d.open, focus: document.activeElement.tagName + ':' + document.activeElement.textContent.trim() };
+  const vis = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  return {
+    open: d.open,
+    summaryVisible: vis(c.querySelector('[data-evidence] summary')),
+    factsVisible: vis(c.querySelector('.test-facts')),
+    countersVisible: vis(c.querySelector('[data-counters]')),
+    focus: document.activeElement.tagName + ':' + document.activeElement.textContent.trim()
+  };
 })()`);
 results.afterEsc = afterEsc;
 assert(!afterEsc.open, 'Escape closes evidence');
-assert(/^SUMMARY:Evidence/.test(afterEsc.focus), 'Escape returns focus to the evidence summary', afterEsc);
+assert(!afterEsc.summaryVisible && !afterEsc.factsVisible && !afterEsc.countersVisible,
+  'closing evidence hides the summary, facts and counters again', afterEsc);
+assert(/^BUTTON:View evidence/.test(afterEsc.focus),
+  'Escape returns focus to the evidence toggle when the summary is hidden', afterEsc);
 
 /* ── Portrait and landscape Tests/3D screenshots ────────────────────── */
 for (const vp of [
@@ -217,14 +246,34 @@ assert(playback.playLabel === 'Play', 'second Play click pauses playback', playb
 assert(playback.goldenVisible && /\.png$/.test(playback.src), 'Golden PNG toggle shows the golden frame', playback);
 assert(playback.goldenHidden, 'Golden PNG toggle hides again', playback);
 
+await evaluate('document.querySelector("[data-test=\\"model-spin\\"] [data-evidence-toggle]").click()');
+await evaluate('document.querySelector("[data-test=\\"model-spin\\"] [data-run]").click()');
+const newRunEvidence = await evaluate(`(() => {
+  const c = document.querySelector('.test-card[data-test="model-spin"]');
+  const vis = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  return {
+    open: c.querySelector('[data-evidence]').open,
+    summaryVisible: vis(c.querySelector('[data-evidence] summary')),
+    factsVisible: vis(c.querySelector('.test-facts'))
+  };
+})()`);
+results.newRunEvidence = newRunEvidence;
+assert(!newRunEvidence.open && !newRunEvidence.summaryVisible && !newRunEvidence.factsVisible,
+  'starting a new run leaves evidence closed', newRunEvidence);
+await waitFor('document.querySelector("[data-test=\\"model-spin\\"] [data-spin-status]").textContent.includes("50/50 frames match")');
+
+await evaluate('document.querySelector("[data-test=\\"model-spin\\"] [data-evidence-toggle]").click()');
 await evaluate('document.querySelector("[data-model=\\"npu\\"]").click()');
 const npuReset = await evaluate(`(() => {
   const c = document.querySelector('.test-card[data-test="model-spin"]');
+  const vis = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   return {
     badge: c.querySelector('[data-badge]').textContent,
     status: c.querySelector('[data-spin-status]').textContent,
     observed: c.querySelector('[data-observed]').textContent.trim(),
     ngpuName: c.querySelector('[data-model-name]').textContent,
+    evidenceOpen: c.querySelector('[data-evidence]').open,
+    factsVisible: vis(c.querySelector('.test-facts')),
     instruments: document.getElementById('instrLive').textContent,
     foot: document.getElementById('instrFoot').textContent
   };
@@ -234,6 +283,8 @@ assert(npuReset.ngpuName === 'NPU board', 'model switch selects NPU board', npuR
 assert(npuReset.badge === 'Not run', 'model switch clears the previous PASS badge', npuReset);
 assert(!/PASS/.test(npuReset.status), 'model switch clears the verdict', npuReset);
 assert(npuReset.observed === '—', 'model switch clears observed evidence', npuReset);
+assert(!npuReset.evidenceOpen && !npuReset.factsVisible,
+  'model switch leaves evidence closed', npuReset);
 assert(npuReset.instruments === 'Prior run', 'instruments label the prior run after a model switch', npuReset);
 assert(/Not the current selection/.test(npuReset.foot), 'prior-run measurement source is explicit', npuReset);
 
@@ -241,12 +292,28 @@ await evaluate('document.querySelector("[data-workload=\\"reference\\"]").click(
 await waitFor('(() => { const c = document.querySelector(".test-card[data-test=\\"reference\\"]"); return c && !c.hidden; })()');
 await evaluate('document.querySelector("[data-test=\\"reference\\"] [data-run]").click()');
 await waitFor('document.querySelector("[data-test=\\"reference\\"] [data-verdict-title]").textContent.includes("Single frame matches")');
+const refClosed = await evaluate(`(() => {
+  const c = document.querySelector('.test-card[data-test="reference"]');
+  const vis = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  return {
+    open: c.querySelector('[data-evidence]').open,
+    factsVisible: vis(c.querySelector('.test-facts')),
+    countersVisible: vis(c.querySelector('[data-counters]'))
+  };
+})()`);
+results.referenceClosed = refClosed;
+assert(!refClosed.open && !refClosed.factsVisible && !refClosed.countersVisible,
+  'completed Reference keeps facts and counters inside closed evidence', refClosed);
 const ref = await evaluate(`(() => {
   const c = document.querySelector('.test-card[data-test="reference"]');
   c.querySelector('[data-evidence-toggle]').click();
+  const vis = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   return {
     verdict: c.querySelector('[data-verdict-title]').textContent,
     observed: c.querySelector('[data-observed]').textContent.trim(),
+    ms: c.querySelector('[data-ms]').textContent,
+    factsVisible: vis(c.querySelector('.test-facts')),
+    countersVisible: vis(c.querySelector('[data-counters]')),
     detail: c.querySelector('[data-detail]').textContent,
     badge: c.querySelector('[data-badge]').textContent
   };
@@ -254,6 +321,8 @@ const ref = await evaluate(`(() => {
 results.reference = ref;
 assert(/Single frame matches/.test(ref.verdict), 'reference shows a single-frame result', ref);
 assert(ref.observed.startsWith('✓ 0x09bf7db223e17525'), 'reference observed hash is the pinned hash', ref);
+assert(ref.factsVisible && ref.countersVisible && /ms/.test(ref.ms),
+  'Reference evidence reveals its facts and counters on open', ref);
 assert(/Host wall time.*1 frame/i.test(ref.detail), 'reference evidence scopes host wall time to one frame', ref.detail.slice(0, 200));
 
 await evaluate('document.querySelector("[data-workload=\\"checkers\\"]").click()');
@@ -263,18 +332,36 @@ results.checkersCap = cap;
 assert(/three full 1280 × 720 frames are hashed/i.test(cap), 'Checkers crop explanation is visible with preview', cap);
 await evaluate('document.querySelector("[data-test=\\"checkers\\"] [data-run]").click()');
 await waitFor('document.querySelector("[data-test=\\"checkers\\"] [data-verdict-title]").textContent.includes("3/3 full frames match")');
+const checkersClosed = await evaluate(`(() => {
+  const c = document.querySelector('.test-card[data-test="checkers"]');
+  const vis = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  return {
+    open: c.querySelector('[data-evidence]').open,
+    factsVisible: vis(c.querySelector('.test-facts')),
+    countersVisible: vis(c.querySelector('[data-counters]'))
+  };
+})()`);
+results.checkersClosed = checkersClosed;
+assert(!checkersClosed.open && !checkersClosed.factsVisible && !checkersClosed.countersVisible,
+  'completed Checkers keeps facts and counters inside closed evidence', checkersClosed);
 const checkers = await evaluate(`(() => {
   const c = document.querySelector('.test-card[data-test="checkers"]');
   if (!c.querySelector('[data-evidence]').open) c.querySelector('[data-evidence-toggle]').click();
+  const vis = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   return {
     verdict: c.querySelector('[data-verdict-title]').textContent,
     observed: c.querySelector('[data-observed]').textContent.trim(),
+    ms: c.querySelector('[data-ms]').textContent,
+    factsVisible: vis(c.querySelector('.test-facts')),
+    countersVisible: vis(c.querySelector('[data-counters]')),
     detail: c.querySelector('[data-detail]').textContent,
     badge: c.querySelector('[data-badge]').textContent
   };
 })()`);
 results.checkers = checkers;
 assert(checkers.badge.includes('PASS'), 'Checkers shows PASS', checkers);
+assert(checkers.factsVisible && checkers.countersVisible && /ms/.test(checkers.ms),
+  'Checkers evidence reveals its facts and counters on open', checkers);
 assert(/full 1280×720 frame/i.test(checkers.detail), 'Checkers evidence states full-frame hashing', checkers.detail.slice(0, 400));
 assert((checkers.observed.match(/[0-9a-f]{64}/g) || []).length === 3, 'Checkers evidence carries three full hashes', checkers);
 
@@ -445,16 +532,175 @@ await send('Emulation.setEmulatedMedia', { features: [] });
 /* ── Quickstart and About ──────────────────────────────────────────── */
 await navigate('/?panel=quickstart&static=1');
 await waitFor('(() => { const e = document.getElementById("qsEmbed"); return e && !e.hidden; })()');
-const qs = await evaluate(`(() => ({
-  src: document.getElementById('qsFrame').getAttribute('src'),
-  downloadDisabled: document.getElementById('qsDownload').hasAttribute('aria-disabled'),
-  sub: document.getElementById('qsSub').textContent,
-  readRows: document.querySelectorAll('.read-row').length
-}))()`);
+const qs = await evaluate(`(() => {
+  const rows = [...document.querySelectorAll('.read-row')];
+  const btn = document.getElementById('readInfoBtn');
+  const panel = document.getElementById('readInfoPanel');
+  const box = btn.getBoundingClientRect();
+  return {
+    src: document.getElementById('qsFrame').getAttribute('src'),
+    downloadDisabled: document.getElementById('qsDownload').hasAttribute('aria-disabled'),
+    sub: document.getElementById('qsSub').textContent,
+    readRows: rows.length,
+    visibleRows: rows.filter(r => r.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })).length,
+    expanded: btn.getAttribute('aria-expanded'),
+    buttonLabel: btn.getAttribute('aria-label'),
+    buttonWidth: Math.round(box.width),
+    buttonHeight: Math.round(box.height),
+    coarse: matchMedia('(pointer: coarse)').matches,
+    panelHidden: panel.hidden,
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: innerWidth
+  };
+})()`);
 results.quickstart = qs;
 assert(/quickstart\.pdf$/.test(qs.src), 'Quickstart embeds the PDF', qs);
 assert(!qs.downloadDisabled, 'Quickstart download is enabled', qs);
-assert(qs.readRows === 4, 'Quickstart explains the four verdict states', qs);
+assert(qs.readRows === 4, 'Quickstart keeps the four verdict explanations', qs);
+assert(qs.visibleRows === 0 && qs.panelHidden && qs.expanded === 'false',
+  'Quickstart hides the four explanations until the info control is used', qs);
+assert(qs.buttonLabel === 'How to read a result', 'info control has an accessible name', qs);
+assert(!qs.coarse || (qs.buttonWidth >= 44 && qs.buttonHeight >= 44),
+  'info control is at least 44 px on coarse pointers', qs);
+assert(qs.scrollWidth <= qs.innerWidth, 'quickstart closed state has no horizontal overflow', qs);
+
+await evaluate('document.getElementById("readInfoBtn").click()');
+await sleep(120);
+const qsOpen = await evaluate(`(() => {
+  const rows = [...document.querySelectorAll('.read-row')];
+  const panel = document.getElementById('readInfoPanel');
+  return {
+    visibleRows: rows.filter(r => r.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })).length,
+    hidden: panel.hidden,
+    expanded: document.getElementById('readInfoBtn').getAttribute('aria-expanded'),
+    role: panel.getAttribute('role'),
+    labelledBy: panel.getAttribute('aria-labelledby'),
+    focusInside: panel.contains(document.activeElement),
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: innerWidth
+  };
+})()`);
+results.quickstartOpen = qsOpen;
+assert(qsOpen.visibleRows === 4, 'info control reveals all four verdict explanations', qsOpen);
+assert(!qsOpen.hidden && qsOpen.expanded === 'true', 'info control reports its expanded state', qsOpen);
+assert(qsOpen.role === 'dialog' && qsOpen.labelledBy === 'readInfoTitle',
+  'info panel is a named dialog', qsOpen);
+assert(qsOpen.focusInside, 'opening the info panel moves focus into it', qsOpen);
+assert(qsOpen.scrollWidth <= qsOpen.innerWidth,
+  'quickstart open state has no horizontal overflow at 390', qsOpen);
+await shot('quickstart-read-open-phone.png');
+
+await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+await sleep(80);
+const qsEsc = await evaluate(`(() => ({
+  hidden: document.getElementById('readInfoPanel').hidden,
+  expanded: document.getElementById('readInfoBtn').getAttribute('aria-expanded'),
+  focus: document.activeElement.id
+}))()`);
+results.quickstartEsc = qsEsc;
+assert(qsEsc.hidden && qsEsc.expanded === 'false' && qsEsc.focus === 'readInfoBtn',
+  'Escape closes the info panel and returns focus to the control', qsEsc);
+
+await evaluate('document.getElementById("readInfoBtn").click()');
+await sleep(80);
+await evaluate('document.querySelector("[data-read-close]").click()');
+await sleep(80);
+const qsClose = await evaluate(`(() => ({
+  hidden: document.getElementById('readInfoPanel').hidden,
+  expanded: document.getElementById('readInfoBtn').getAttribute('aria-expanded'),
+  focus: document.activeElement.id
+}))()`);
+results.quickstartClose = qsClose;
+assert(qsClose.hidden && qsClose.expanded === 'false' && qsClose.focus === 'readInfoBtn',
+  'close button closes the info panel and returns focus to the control', qsClose);
+
+await evaluate('document.getElementById("readInfoBtn").click()');
+await sleep(80);
+await evaluate('document.body.click()');
+await sleep(80);
+const qsOutside = await evaluate(`(() => {
+  const panel = document.getElementById('readInfoPanel');
+  return {
+    hidden: panel.hidden,
+    expanded: document.getElementById('readInfoBtn').getAttribute('aria-expanded'),
+    focus: document.activeElement.id,
+    focusTag: document.activeElement.tagName,
+    focusIsButton: document.activeElement === document.getElementById('readInfoBtn'),
+    focusInsidePanel: panel.contains(document.activeElement)
+  };
+})()`);
+results.quickstartOutside = qsOutside;
+assert(qsOutside.hidden && qsOutside.expanded === 'false' &&
+  !qsOutside.focusIsButton && !qsOutside.focusInsidePanel,
+  'outside click closes the info panel without moving focus to the control', qsOutside);
+
+await evaluate('document.getElementById("readInfoBtn").click()');
+await sleep(80);
+await evaluate('document.querySelector(".nav-btn[data-screen=\\"tests\\"]").click()');
+await sleep(150);
+const qsNav = await evaluate(`(() => {
+  const panel = document.getElementById('readInfoPanel');
+  return {
+    hidden: panel.hidden,
+    expanded: document.getElementById('readInfoBtn').getAttribute('aria-expanded'),
+    testsVisible: !document.getElementById('screen-tests').hidden,
+    focus: document.activeElement.id,
+    focusTag: document.activeElement.tagName,
+    focusInTests: document.getElementById('screen-tests').contains(document.activeElement),
+    focusInQuickstart: document.getElementById('screen-quickstart').contains(document.activeElement)
+  };
+})()`);
+results.quickstartNav = qsNav;
+assert(qsNav.hidden && qsNav.expanded === 'false' && qsNav.testsVisible,
+  'navigating away closes the info panel', qsNav);
+assert(qsNav.focusInTests && !qsNav.focusInQuickstart,
+  'navigating away leaves focus on the destination, not the hidden control', qsNav);
+
+await evaluate('document.querySelector(".nav-btn[data-screen=\\"quickstart\\"]").click()');
+await sleep(150);
+const qsReturned = await evaluate(`(() => {
+  const panel = document.getElementById('readInfoPanel');
+  return {
+    hidden: panel.hidden,
+    expanded: document.getElementById('readInfoBtn').getAttribute('aria-expanded'),
+    quickstartVisible: !document.getElementById('screen-quickstart').hidden,
+    focusInVisibleQuickstart: document.getElementById('screen-quickstart').contains(document.activeElement)
+  };
+})()`);
+results.quickstartReturned = qsReturned;
+assert(qsReturned.quickstartVisible && qsReturned.hidden && qsReturned.expanded === 'false',
+  'returning to Quickstart leaves the info panel closed', qsReturned);
+assert(qsReturned.focusInVisibleQuickstart,
+  'returning to Quickstart leaves focus on the visible screen', qsReturned);
+
+await evaluate('document.getElementById("readInfoBtn").focus()');
+await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: '\r', unmodifiedText: '\r' });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+await sleep(100);
+const qsKeyboard = await evaluate(`(() => {
+  const panel = document.getElementById('readInfoPanel');
+  return {
+    hidden: panel.hidden,
+    expanded: document.getElementById('readInfoBtn').getAttribute('aria-expanded'),
+    focusInside: panel.contains(document.activeElement)
+  };
+})()`);
+results.quickstartKeyboard = qsKeyboard;
+assert(!qsKeyboard.hidden && qsKeyboard.expanded === 'true' && qsKeyboard.focusInside,
+  'the info panel opens from the keyboard and moves focus inside', qsKeyboard);
+await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+await sleep(80);
+const qsKeyboardEsc = await evaluate(`(() => ({
+  hidden: document.getElementById('readInfoPanel').hidden,
+  expanded: document.getElementById('readInfoBtn').getAttribute('aria-expanded'),
+  focus: document.activeElement.id
+}))()`);
+results.quickstartKeyboardEsc = qsKeyboardEsc;
+assert(qsKeyboardEsc.hidden && qsKeyboardEsc.expanded === 'false' && qsKeyboardEsc.focus === 'readInfoBtn',
+  'keyboard Escape returns focus to the info control', qsKeyboardEsc);
+
 assert(externalRequests().length === 0, 'no external requests on Quickstart', externalRequests());
 
 await navigate('/?panel=about&static=1');

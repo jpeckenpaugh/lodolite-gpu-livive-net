@@ -13,6 +13,12 @@ not acceptance by itself; see `PROJECT.md` for the register entry.
   `ALL CHECKS PASSED`. The PM independently re-ran the same harness and the
   committed smoke gate (`node web/wasm/smoke.mjs`, 5,785 assertions) before
   accepting the pass.
+- **On-demand follow-up:** `62006e9`, `d0101b1`, `d5e6ae0`, `8d8751f` moved the
+  Quickstart "Reading a result" rows behind an `(i)` dialog and put Test facts,
+  counters and provenance inside the evidence disclosure. The PM re-ran the
+  extended harness (119 assertions) over that work. The `quickstart-*-phone` and
+  `tests-{closed,open}-phone` screenshots in this folder are the follow-up
+  states; `drive.mjs.txt` is the extended harness version.
 - **Deliberately not covered:** a real hash mismatch against tampered goldens
   (fixtures are protected) and the 390 px Quickstart guide captures, which were
   frozen for this pass. The committed guide is visually older than the new

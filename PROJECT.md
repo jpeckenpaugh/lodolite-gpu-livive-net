@@ -153,6 +153,25 @@ before they are treated as current. Deployed from `dfe5d2c`: hosted run
 `48262554087` passed and the live `index.html`, `web/panel.js` and
 `web/panel.css` match the commit byte for byte.
 
+#### On-demand content follow-up
+
+The release owner asked that guidance and evidence not occupy the screen
+permanently. `62006e9` moved the Quickstart "Reading a result" rows behind a
+labelled `(i)` control: an anchored dialog on wide screens, a bottom sheet on
+phones, with `Esc`, close-button and outside-click dismissal and focus return
+only for the explicit close paths. `d0101b1` moved the Test facts (expected,
+observed, host wall time), counters and provenance inside the evidence
+disclosure, so a completed card shows only its verdict and `View evidence`.
+`8d8751f` fixed dismissal focus after review: outside clicks no longer pull focus
+back to the control, and leaving Quickstart closes the panel.
+
+Evidence: the extended CDP harness reported 119 assertions passed at
+390×844, 834×1194 and 1194×834; the PM re-ran it and the 5,785-assertion smoke
+gate independently. Closed Quickstart removes 148–305 px of content and closed
+test cards remove about 256–272 px, with no horizontal overflow. Screenshots
+and the extended harness reference are in
+[`reports/ux-2026-12-09/`](reports/ux-2026-12-09/). No version change.
+
 ## Model Spin (3D)
 
 All four model spins are implemented, independently accepted, merged to `main`,
