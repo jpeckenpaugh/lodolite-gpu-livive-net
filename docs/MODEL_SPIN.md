@@ -220,8 +220,8 @@ the ARM appliance. The browser appliance still depends on B28d.
 - One top-of-Tests 3D Workloads card with a 4-model picker, per-model 50/50
   verification, playback, scrubber and golden toggle; the canvas/golden preview
   uses a checkerboard so alpha is visible.
-- 200-frame wasm smoke gate (5,361 assertions); independent review ACCEPT.
-- Wasm 302,951 bytes; panel `0.1.0`, ABI `1`.
+- 200-frame wasm smoke gate (5,785 assertions); independent review ACCEPT.
+- Wasm 302,935 bytes; panel `0.1.0`, ABI `1`.
 
 ## 6. Work packages
 

@@ -101,9 +101,9 @@ The metadata fixes the scene contract for the native/web renderers:
 
 `preview.png` is frame 0, rendered with the per-face palette colours using a
 back-to-front painter at 4× supersampling and Lanczos downsample. It is an
-inspection aid only, not one of the golden frames. `human_spin.json`
-intentionally carries no frame hashes yet; the shared model-spin renderer will
-add them for this model in wave 2.
+inspection aid only, not one of the golden frames. `human_spin.json` records all
+50 frame hashes, the sequence pin and the transparent background; the PNGs live
+in `frames/`.
 
 ## Reproduce
 

@@ -126,8 +126,8 @@ alpha 255. The panel previews alpha with a checkerboard.
 | Surface | Evidence |
 |---|---|
 | Native golden | 4 × 50 frames at 320×320; two-run determinism and frame-25 snapshot/restore per model |
-| Web card | one 3D Workloads card with 4-model picker, per-model 50/50 verification, play/pause, scrubber and golden toggle; wasm 302,951 bytes |
-| Gates | 200-frame wasm smoke (5,361 assertions); native/wasm/fixture hashes match; frame-count and sequence mismatches refuse PASS; out-of-range frame/model return negative |
+| Web card | one 3D Workloads card with 4-model picker, per-model 50/50 verification, play/pause, scrubber and golden toggle; wasm 302,935 bytes |
+| Gates | 200-frame wasm smoke (5,785 assertions); native/wasm/fixture hashes match; frame-count and sequence mismatches refuse PASS; out-of-range frame/model return negative |
 | Quickstart | 4-page PDF synced with the 3D Workloads card, four-model contact sheet and manifest-derived build facts |
 
 No version bump; build metadata only.
