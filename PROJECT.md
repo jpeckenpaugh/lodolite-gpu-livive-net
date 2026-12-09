@@ -189,7 +189,9 @@ Paths: `web/panel.js`, `.github/workflows/web-panel.yml`,
 step enforces the same contract statically; the CDP harness passed 149 assertions
 including false-flag, non-boolean and true-without-handler refusals, and the PM
 re-ran it independently. `actionlint`, YAML parse and the 5,785-assertion smoke
-passed. Version unchanged; build `wasm-20261209-060654`.
+passed. Version unchanged; build `wasm-20261209-060654`. Deployed from
+`200d3a7`; hosted run `48280827674` passed and the live `web/panel.js` matches
+the commit.
 
 ## Model Spin (3D)
 
