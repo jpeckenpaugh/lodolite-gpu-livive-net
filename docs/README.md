@@ -28,7 +28,7 @@ efforts:
 ## Current state (2026-12-09)
 
 - **GLES M0–M4 accepted** on `main`; `poc/gles` is `no_std` + `alloc`, forbids
-  `unsafe`, no external production deps. **57 tests**, clippy clean.
+  `unsafe`, no external production deps. **63 tests**, clippy clean.
 - **Web panel V1 is live:** <https://lodolite-gpu.livive.net/>.
   - panel `0.1.0`, harness contract `lodolite.gpu.harness/1`, ABI `1`
   - build `wasm-20261209-060654`, wasm **302,935 bytes**, sha256

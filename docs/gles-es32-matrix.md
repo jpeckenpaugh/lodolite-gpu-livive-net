@@ -9,11 +9,12 @@ for the Lodolite workloads and covered by at least one named test”, not as
 “conformant”.
 
 - Date: 2026-12-09
-- Commit described: `d599520` for the feature rows; the capability boot contract
+- Commit described: `d599520` for the feature rows; the evidence-gap tests and
+  row-status updates are on `main` after `317c9fa`. The capability boot contract
   in the Web exposure section was enforced in `75ad263` (`main`).
 - Method: statuses were derived by reading `poc/gles/src`, `poc/gles/tests` and
-  the named docs at this commit. Cited tests were confirmed to exist by name;
-  the suite was not re-run to produce this document.
+  the named docs at this commit. The evidence-gap tests were run with
+  `cargo test --workspace --locked --offline`; the cited tests are named below.
 - Profile and contracts: [gles-profile.md](gles-profile.md),
   [gles-glsl.md](gles-glsl.md), [../web/manifest.json](../web/manifest.json)
 - Related plan: [gles-m1-m3-plan.md](gles-m1-m3-plan.md)
@@ -36,11 +37,11 @@ panel exposes the feature: `WebGL2-equiv` (M0/M1/M3 workload classes),
 
 | Status | Rows |
 |---|---:|
-| Implemented | 26 |
+| Implemented | 29 |
 | Partial | 9 |
 | Deferred | 16 |
 | Out of scope | 10 |
-| Unverified | 3 |
+| Unverified | 0 |
 | **Total** | **64** |
 
 ## Matrix
@@ -52,7 +53,7 @@ panel exposes the feature: `WebGL2-equiv` (M0/M1/M3 workload classes),
 | Context creation and object handles | Create a drawing context; object names are opaque and invalid use reports an error | Implemented | `poc/gles/src/lib.rs:52-105`, `poc/gles/src/lib.rs:602-638` | `poc/gles/tests/m0.rs` `bad_handles_return_errors` | none | Rust typed handles and `Result`, not GL `GLuint`/`glGetError`; handles are context-local |
 | Default framebuffer | RGBA8 colour plus depth and stencil storage | Implemented | `poc/gles/src/lib.rs:602-637`, `poc/gles/src/object.rs:121-129` | `poc/gles/tests/m0.rs` `fbo_round_trip` | WebGL2-equiv | Depth/stencil are implicit vectors per framebuffer, never textures |
 | Viewport transform | Map NDC to a viewport rectangle | Implemented | `poc/gles/src/lib.rs:870-876`, `poc/gles/src/program.rs:135-156` | `poc/gles/tests/m0.rs` `instancing_equals_repeated_draw` | WebGL2-equiv | No viewport index or per-viewport state |
-| Colour write mask | Mask individual colour channels on writes | Partial | `poc/gles/src/lib.rs:964-966`, `poc/gles/src/pipeline.rs:639-649` | `poc/gles/tests/m1b.rs` `cached_strategy_matches_direct_and_saves_draws_and_cycles` | WebGL2-equiv | Used as workload setup in `tests/common/ui_scene.rs`; no test asserts a masked channel stays unwritten |
+| Colour write mask | Mask individual colour channels on writes | Implemented | `poc/gles/src/lib.rs:964-966`, `poc/gles/src/pipeline.rs:639-649` | `poc/gles/tests/m0.rs` `color_mask_leaves_masked_channels_unwritten` | WebGL2-equiv | Masked channels retain their prior contents while unmasked channels are written; the UI workload also uses this as setup |
 | Clip-space clipping | Clip primitives against the clip volume and guard band | Partial | `poc/gles/src/pipeline.rs:300-349` | `poc/gles/tests/spin_smoke.rs` `depth_test_keeps_near_face_over_far_face` | WebGL2-equiv | Rejects `w == 0` and clamps raster bounds to the viewport; no near/far or x/y plane clipping |
 | General GL state queries (`glGet*`, `glIsEnabled`) | Query object and pipeline state through the GL API | Out of scope | `docs/gles-profile.md:16-18` | — | none | The crate exposes typed getters (for example `dimensions`, `counters`), not a GL query surface |
 
@@ -95,7 +96,7 @@ panel exposes the feature: `WebGL2-equiv` (M0/M1/M3 workload classes),
 | R16F / RGBA16F | Half-float colour formats | Deferred | `poc/gles/src/lib.rs:19` | — | WebGL2-equiv | Profile API sketch mentions them; crate note defers them |
 | Compressed formats (ASTC/ETC2) | Compressed texture storage | Out of scope | `docs/gles-profile.md:19` | — | none | Named non-goal |
 | 3D textures and cube maps | Volume and cube sampling targets | Deferred | `poc/gles/src/lib.rs:124-129` | — | WebGL2-equiv | Only 2D and 2D-array targets exist |
-| Wrap modes | Clamp, repeat, mirror and border addressing | Partial | `poc/gles/src/lib.rs:182-185`, `poc/gles/src/texture.rs:130-143` | `poc/gles/tests/m0.rs` `array_layer_selection` | WebGL2-equiv | Clamp-to-edge and repeat only; repeat path has no dedicated test; no mirrored or border modes |
+| Wrap modes | Clamp, repeat, mirror and border addressing | Partial | `poc/gles/src/lib.rs:182-185`, `poc/gles/src/texture.rs:130-143` | `poc/gles/tests/m0.rs` `array_layer_selection`, `repeat_wrap_samples_u_and_v_outside_unit_range` | WebGL2-equiv | Clamp-to-edge and repeat only; repeat is tested with UVs outside [0,1]; no mirrored or border modes |
 | Filtering and LOD | Nearest/linear minification and magnification, LOD selection, anisotropy | Partial | `poc/gles/src/texture.rs:156-215` | `poc/gles/tests/m1b.rs` `texture_array_layers_render_distinct_content` | WebGL2-equiv | UVs always use the `mag` filter; no derivatives, LOD bias or anisotropy |
 | Integer/float texture sampling, `textureLod`/`textureGrad` | Sample non-normalized formats and explicit LOD | Deferred | `docs/gles-glsl.md:216-227` | — | WebGL2-equiv | GLSL exposes only `texture(sampler2D, vec2)` on unit 0 |
 
@@ -106,7 +107,7 @@ panel exposes the feature: `WebGL2-equiv` (M0/M1/M3 workload classes),
 | Framebuffer objects with four colour attachments | Render to textures; attach array layers | Implemented | `poc/gles/src/lib.rs:206-222`, `poc/gles/src/lib.rs:788-837` | `poc/gles/tests/m0.rs` `mrt_attachments_and_fbo_snapshot` | WebGL2-equiv | Attachments are 2D textures; each backing texture may be attached once |
 | Multiple render targets with distinct outputs | Write per-attachment shader results | Partial | `poc/gles/src/pipeline.rs:146-233`, `poc/gles/src/pipeline.rs:587-651` | `poc/gles/tests/m0.rs` `mrt_attachments_and_fbo_snapshot` | WebGL2-equiv | The same shaded colour is written to every attachment; no draw-buffer selection |
 | Depth/stencil texture attachments, blit, invalidate | Sample depth/stencil, resolve or copy framebuffers | Deferred | `poc/gles/src/lib.rs:18`, `poc/gles/src/lib.rs:788-850` | — | WebGL2-equiv | Depth/stencil live in implicit arrays; no blit path |
-| Framebuffer completeness and invariants | Reject incomplete or inconsistent attachments | Unverified | `poc/gles/src/lib.rs:794-837` | — | WebGL2-equiv | Size mismatch returns `IncompleteFramebuffer`; no test proves it. Would prove it by attaching differently sized textures |
+| Framebuffer completeness and invariants | Reject incomplete or inconsistent attachments | Implemented | `poc/gles/src/lib.rs:794-837` | `poc/gles/tests/m0.rs` `framebuffer_size_mismatch_is_incomplete_without_panic` | WebGL2-equiv | A differently sized attachment returns `IncompleteFramebuffer` without panic and leaves the framebuffer usable for matching attachments |
 | Read pixels | Read back colour attachment 0 as tightly packed RGBA8 | Implemented | `poc/gles/src/framebuffer.rs:87-214` | `poc/gles/tests/m0.rs` `fbo_round_trip` | WebGL2-equiv | RGBA8 only, attachment 0 only, no pack state or format conversion |
 | Clear with colour/depth/stencil masks | Clear selected buffers to supplied values | Implemented | `poc/gles/src/framebuffer.rs:6-85` | `poc/gles/tests/m0.rs` `blend_pixel_test` | WebGL2-equiv | Scissor is not applied to clears, unlike ES |
 | Per-attachment clear and draw-buffer selection | Clear or target individual attachments | Deferred | `poc/gles/src/framebuffer.rs:44-71` | — | WebGL2-equiv | A colour clear writes every attached texture |
@@ -130,7 +131,7 @@ panel exposes the feature: `WebGL2-equiv` (M0/M1/M3 workload classes),
 | Two-sided stencil | Separate front and back stencil state | Deferred | `poc/gles/src/lib.rs:948-958` | — | WebGL2-equiv | One stencil state; no back-face ops |
 | Scissor test | Clip rasterization to a rectangle | Implemented | `poc/gles/src/lib.rs:878-888`, `poc/gles/src/pipeline.rs:341-346` | `poc/gles/tests/m0.rs` `scissor_pixel_test` | WebGL2-equiv | Raster bounds only; `clear` ignores the scissor box |
 | Blend factors and equations | Source/destination factors and add/subtract equations | Implemented | `poc/gles/src/lib.rs:890-930`, `poc/gles/src/raster.rs:64-121` | `poc/gles/tests/m0.rs` `blend_pixel_test` | WebGL2-equiv | Fourteen factors, three equations |
-| Separate alpha equations and constant blend colour | Independent RGB/alpha state and `blendColor` | Unverified | `poc/gles/src/lib.rs:901-930` | — | WebGL2-equiv | Code exists; no test calls `blend_func_separate`, `blend_equation_separate` or `blend_color`. Would prove it with a constant-colour pixel oracle |
+| Separate alpha equations and constant blend colour | Independent RGB/alpha state and `blendColor` | Implemented | `poc/gles/src/lib.rs:901-930` | `poc/gles/tests/m0.rs` `separate_blend_equations_and_constant_color_pixel_oracle` | WebGL2-equiv | A deterministic pixel oracle exercises `blend_func_separate`, `blend_equation_separate` and `blend_color` with constant-colour factors and a distinct alpha equation |
 | Dual-source and per-target blending | `SRC1_*` factors and per-attachment blend state | Deferred | `poc/gles/src/raster.rs:64-101` | — | WebGL2-equiv | Not in the factor enum; one blend state for all attachments |
 
 ### Compute
@@ -150,7 +151,7 @@ panel exposes the feature: `WebGL2-equiv` (M0/M1/M3 workload classes),
 | Synchronous debug messages | Emit source/type/id/severity/text with stable ids | Implemented | `poc/gles/src/debug.rs:158-213`, `poc/gles/src/debug.rs:259-271` | `poc/gles/tests/m3.rs` `invalid_handle_appends_exactly_one_message` | WebGL2-equiv | Only `DebugContext::call` logs; `context_mut()` calls are intentionally unlogged |
 | Debug groups and object labels | Push/pop groups and label live objects | Implemented | `poc/gles/src/debug.rs:305-327` | `poc/gles/tests/m3.rs` `groups_and_labels_survive_snapshot_round_trip` | WebGL2-equiv | Labels survive snapshot/restore |
 | Cumulative error flag, count and ring overflow | Track errors across ring eviction and restore | Implemented | `poc/gles/src/debug.rs:196-215`, `poc/gles/src/debug.rs:329` | `poc/gles/tests/m3.rs` `error_flag_and_count_survive_overflow_and_restore` | WebGL2-equiv | 256-entry ring, oldest evicted first |
-| Bad-enum and incomplete-FBO diagnostics | The M3 acceptance contract names these paths | Unverified | `poc/gles/src/debug.rs:158-213` | `poc/gles/tests/m3.rs` covers invalid handles only | WebGL2-equiv | Would prove it by calling `UnsupportedMode` / `IncompleteFramebuffer` paths through `DebugContext::call` |
+| Bad-enum and incomplete-FBO diagnostics | The M3 acceptance contract names these paths | Partial | `poc/gles/src/debug.rs:158-213` | `poc/gles/tests/m3.rs` `unsupported_format_appends_exact_message_and_survives_restore`, `incomplete_framebuffer_appends_exact_message_and_survives_restore` | WebGL2-equiv | `UnsupportedFormat` (the reachable bad-enum/format path) and `IncompleteFramebuffer` each append exactly one stable message and preserve the cumulative error state across snapshot/restore. `UnsupportedMode` cannot be constructed through the public API because `Mode` has only `Triangles`; that exact path remains unverified |
 
 ### Queries, sync, fences and remaining core areas
 
@@ -246,11 +247,12 @@ The admission gate is quoted from `docs/gles-profile.md:220` ([profile](gles-pro
    already named as deferred in the crate docs.
 5. **Depth/stencil textures and framebuffer blit** (`poc/gles/src/lib.rs:18`). Needed for
    shadow-style or post-process workloads and for copying between FBOs.
-6. **Two unverified paths** (`poc/gles/src/lib.rs:901-930`, `poc/gles/src/lib.rs:794-837`). Separate blend
-   state and FBO completeness need tests before they can be called implemented.
-7. **Debug coverage** (`poc/gles/src/debug.rs:158-213`). M3 acceptance names bad-enum and
-   incomplete-FBO messages; only invalid handles are tested.
-8. **Browser exposure** (`web/manifest.json:25-33`). If any of the above ships
+6. **Debug coverage** (`poc/gles/src/debug.rs:158-213`). The reachable
+   `UnsupportedFormat` and `IncompleteFramebuffer` diagnostics are now tested.
+   The exact `UnsupportedMode` path is not constructible because `Mode` has one
+   variant; adding a rejected mode only to test the message would grow the API
+   without a workload.
+7. **Browser exposure** (`web/manifest.json:25-33`). If any of the above ships
    in the panel, the bridge needs the new export and the panel needs its
    capability handler before the manifest flag can be set `true`; a `true`
    flag without a handler already refuses boot with `CAPABILITY_UNSUPPORTED`,
@@ -269,8 +271,9 @@ The admission gate is quoted from `docs/gles-profile.md:220` ([profile](gles-pro
   draws or non-triangle primitive modes, but the crate documents them as out of
   scope for M0 (`poc/gles/src/lib.rs:11-12`).
 - M3 acceptance (`docs/gles-profile.md:190-197`) requires bad-enum and
-  incomplete-framebuffer diagnostics; `tests/m3.rs` only exercises invalid
-  handles, dimensions and parameters.
+  incomplete-framebuffer diagnostics. `tests/m3.rs` now covers the reachable
+  unsupported-format path and the incomplete-FBO path; the exact
+  `UnsupportedMode` path is not constructible because `Mode` has one variant.
 - `docs/gles-profile.md:32` says M2 includes “SSBO read/write, image store,
   barriers”; the implementation is two built-in workloads with a no-op public
   `barrier` (`poc/gles/src/compute.rs:470`), which is consistent with the
