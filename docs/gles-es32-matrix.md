@@ -9,7 +9,8 @@ for the Lodolite workloads and covered by at least one named test”, not as
 “conformant”.
 
 - Date: 2026-12-09
-- Commit described: `d599520` (`main`)
+- Commit described: `d599520` for the feature rows; the capability boot contract
+  in the Web exposure section was enforced in `75ad263` (`main`).
 - Method: statuses were derived by reading `poc/gles/src`, `poc/gles/tests` and
   the named docs at this commit. Cited tests were confirmed to exist by name;
   the suite was not re-run to produce this document.

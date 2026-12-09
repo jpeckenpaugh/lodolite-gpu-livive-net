@@ -174,6 +174,23 @@ and the extended harness reference are in
 from `4f4658d`; hosted run `48273175503` passed and the live `index.html`,
 `web/panel.js` and `web/panel.css` match the commit byte for byte.
 
+### Capability contract · 2026-12-09
+
+The manifest `capabilities` object is now a boot contract rather than declarative
+metadata, closing the discrepancy recorded in the ES 3.2 matrix. `web/panel.js`
+requires the object with seven boolean known flags, maps each declared test to
+its capability, and requires a handler plus the existing exports for every
+`true` flag. Failures reuse the boot recovery panel with `CAPABILITY_INVALID`,
+`CAPABILITY_MISMATCH` or `CAPABILITY_UNSUPPORTED`; unknown flags are ignored and
+no ABI is added.
+
+Paths: `web/panel.js`, `.github/workflows/web-panel.yml`,
+`docs/WEB_PANEL.md`, `docs/gles-es32-matrix.md`. Evidence: the CI consistency
+step enforces the same contract statically; the CDP harness passed 149 assertions
+including false-flag, non-boolean and true-without-handler refusals, and the PM
+re-ran it independently. `actionlint`, YAML parse and the 5,785-assertion smoke
+passed. Version unchanged; build `wasm-20261209-060654`.
+
 ## Model Spin (3D)
 
 All four model spins are implemented, independently accepted, merged to `main`,
