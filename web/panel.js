@@ -746,7 +746,10 @@
   function buildTestCards() {
     const list = $('#testList');
     list.textContent = '';
-    const tests = (state.manifest && state.manifest.tests) || [];
+    // 3D workloads lead the Tests view; everything else follows manifest order.
+    const tests = ((state.manifest && state.manifest.tests) || [])
+      .slice()
+      .sort((a, b) => (b.kind === 'spin' ? 1 : 0) - (a.kind === 'spin' ? 1 : 0));
     tests.forEach((test) => {
       state.tests[test.id] = test;
       if (test.kind === 'spin') {
@@ -1301,10 +1304,12 @@
 
   async function runAllTests() {
     if (!state.ready || state.busy) return;
-    if (!state.cards.reference || !state.cards.checkers) return;
-    await runTest('reference');
-    await runTest('checkers');
-    if (state.cards['gem-spin']) await runTest('gem-spin');
+    const tests = ((state.manifest && state.manifest.tests) || [])
+      .slice()
+      .sort((a, b) => (b.kind === 'spin' ? 1 : 0) - (a.kind === 'spin' ? 1 : 0));
+    for (const test of tests) {
+      if (state.cards[test.id]) await runTest(test.id);
+    }
   }
 
   /* ── Instruments ────────────────────────────────────────────────────── */
