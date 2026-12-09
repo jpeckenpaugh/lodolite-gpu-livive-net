@@ -1,5 +1,6 @@
 //! M3 acceptance gates for the deterministic debug wrapper.
 
+use lodolite_gles::compute::ComputeUniforms;
 use lodolite_gles::debug::{
     DebugContext, DebugMessage, DebugSeverity, DebugSource, DebugType, ObjectRef, MESSAGE_CAPACITY,
 };
@@ -62,6 +63,20 @@ fn foreign_handles() -> (ProgramId, TextureId, VaoId) {
     (program, texture, vao)
 }
 
+/// Assert the message at `index` has the stable error fields and exact text.
+fn assert_error_message(dbg: &DebugContext, index: usize, seq: u64, id: u32, text: &str) {
+    let message = dbg
+        .messages()
+        .get(index)
+        .unwrap_or_else(|| panic!("missing message {index}"));
+    assert_eq!(message.seq, seq);
+    assert_eq!(message.source, DebugSource::Api);
+    assert_eq!(message.kind, DebugType::Error);
+    assert_eq!(message.id, id);
+    assert_eq!(message.severity, DebugSeverity::High);
+    assert_eq!(message.message, text);
+}
+
 #[test]
 fn invalid_handle_appends_exactly_one_message() {
     let mut dbg = DebugContext::new(4, 4).unwrap();
@@ -77,6 +92,97 @@ fn invalid_handle_appends_exactly_one_message() {
     assert_eq!(message.id, 1);
     assert_eq!(message.severity, DebugSeverity::High);
     assert_eq!(message.message, "invalid handle");
+}
+
+#[test]
+fn unsupported_format_appends_exact_message_and_survives_restore() {
+    let mut dbg = DebugContext::new(8, 8).unwrap();
+    let texture = dbg
+        .context_mut()
+        .create_texture_2d(4, 4, Format::Rgba8Srgb);
+    let uniforms = ComputeUniforms {
+        width: 4,
+        height: 4,
+        image: Some(texture),
+        ..ComputeUniforms::default()
+    };
+
+    assert_eq!(
+        dbg.call(|ctx| ctx.set_compute_uniforms(uniforms)),
+        Err(Error::UnsupportedFormat)
+    );
+    assert_eq!(dbg.messages().len(), 1);
+    assert_error_message(&dbg, 0, 0, 7, "unsupported format");
+    assert!(dbg.has_error());
+    assert_eq!(dbg.error_count(), 1);
+
+    let snapshot = dbg.snapshot();
+    let before = dbg.messages().to_vec();
+    let mut restored = DebugContext::new(1, 1).unwrap();
+    restored.restore(&snapshot).expect("restore");
+    assert_eq!(restored.messages(), before.as_slice());
+    assert!(restored.has_error());
+    assert_eq!(restored.error_count(), 1);
+    assert_eq!(restored.context().dimensions(), (8, 8));
+
+    // Both streams continue with the same sequence and cumulative count.
+    let original = dbg.call(|ctx| ctx.set_compute_uniforms(uniforms));
+    let restored_next = restored.call(|ctx| ctx.set_compute_uniforms(uniforms));
+    assert_eq!(original, Err(Error::UnsupportedFormat));
+    assert_eq!(original, restored_next);
+    assert_eq!(dbg.messages().len(), 2);
+    assert_error_message(&dbg, 1, 1, 7, "unsupported format");
+    assert_eq!(restored.messages(), dbg.messages());
+    assert!(dbg.has_error());
+    assert!(restored.has_error());
+    assert_eq!(dbg.error_count(), 2);
+    assert_eq!(restored.error_count(), 2);
+}
+
+#[test]
+fn incomplete_framebuffer_appends_exact_message_and_survives_restore() {
+    let mut dbg = DebugContext::new(8, 8).unwrap();
+    let (large, fbo) = {
+        let ctx = dbg.context_mut();
+        let small = ctx.create_texture_2d(4, 4, Format::Rgba8);
+        let large = ctx.create_texture_2d(8, 8, Format::Rgba8);
+        let fbo = ctx.create_framebuffer();
+        ctx.framebuffer_texture_2d(fbo, Attachment::Color0, small, 0, 0)
+            .unwrap();
+        (large, fbo)
+    };
+
+    assert_eq!(
+        dbg.call(|ctx| ctx.framebuffer_texture_2d(fbo, Attachment::Color1, large, 0, 0)),
+        Err(Error::IncompleteFramebuffer)
+    );
+    assert_eq!(dbg.messages().len(), 1);
+    assert_error_message(&dbg, 0, 0, 11, "incomplete framebuffer");
+    assert!(dbg.has_error());
+    assert_eq!(dbg.error_count(), 1);
+
+    let snapshot = dbg.snapshot();
+    let before = dbg.messages().to_vec();
+    let mut restored = DebugContext::new(1, 1).unwrap();
+    restored.restore(&snapshot).expect("restore");
+    assert_eq!(restored.messages(), before.as_slice());
+    assert!(restored.has_error());
+    assert_eq!(restored.error_count(), 1);
+    assert_eq!(restored.context().dimensions(), (8, 8));
+
+    let original =
+        dbg.call(|ctx| ctx.framebuffer_texture_2d(fbo, Attachment::Color1, large, 0, 0));
+    let restored_next =
+        restored.call(|ctx| ctx.framebuffer_texture_2d(fbo, Attachment::Color1, large, 0, 0));
+    assert_eq!(original, Err(Error::IncompleteFramebuffer));
+    assert_eq!(original, restored_next);
+    assert_eq!(dbg.messages().len(), 2);
+    assert_error_message(&dbg, 1, 1, 11, "incomplete framebuffer");
+    assert_eq!(restored.messages(), dbg.messages());
+    assert!(dbg.has_error());
+    assert!(restored.has_error());
+    assert_eq!(dbg.error_count(), 2);
+    assert_eq!(restored.error_count(), 2);
 }
 
 #[test]

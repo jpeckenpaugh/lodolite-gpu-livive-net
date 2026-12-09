@@ -29,13 +29,27 @@ fn quad_bytes(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<u8> {
 }
 
 fn textured_quad_bytes(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<u8> {
+    textured_quad_uv_bytes(x0, y0, x1, y1, 0.0, 0.0, 1.0, 1.0)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn textured_quad_uv_bytes(
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+    u0: f32,
+    v0: f32,
+    u1: f32,
+    v1: f32,
+) -> Vec<u8> {
     let verts = [
-        (x0, y0, 0.0, 0.0),
-        (x1, y0, 1.0, 0.0),
-        (x0, y1, 0.0, 1.0),
-        (x0, y1, 0.0, 1.0),
-        (x1, y0, 1.0, 0.0),
-        (x1, y1, 1.0, 1.0),
+        (x0, y0, u0, v0),
+        (x1, y0, u1, v0),
+        (x0, y1, u0, v1),
+        (x0, y1, u0, v1),
+        (x1, y0, u1, v0),
+        (x1, y1, u1, v1),
     ];
     let mut values = Vec::new();
     for (x, y, u, v) in verts {
@@ -189,6 +203,28 @@ fn fbo_round_trip() {
 }
 
 #[test]
+fn framebuffer_size_mismatch_is_incomplete_without_panic() {
+    let mut ctx = Context::new(8, 8).unwrap();
+    let small = ctx.create_texture_2d(4, 4, Format::Rgba8);
+    let large = ctx.create_texture_2d(8, 8, Format::Rgba8);
+    let fbo = ctx.create_framebuffer();
+    ctx.framebuffer_texture_2d(fbo, Attachment::Color0, small, 0, 0)
+        .unwrap();
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        ctx.framebuffer_texture_2d(fbo, Attachment::Color1, large, 0, 0)
+    }));
+    assert!(result.is_ok(), "mismatched attachment panicked");
+    assert_eq!(result.unwrap(), Err(Error::IncompleteFramebuffer));
+
+    // The rejected attachment must leave the framebuffer usable. A matching
+    // second colour attachment now completes it.
+    let matching = ctx.create_texture_2d(4, 4, Format::Rgba8);
+    ctx.framebuffer_texture_2d(fbo, Attachment::Color1, matching, 0, 0)
+        .expect("matching attachment completes the framebuffer");
+}
+
+#[test]
 fn array_layer_selection() {
     let (w, h) = (16u32, 8u32);
     let mut ctx = Context::new(w, h).unwrap();
@@ -308,6 +344,160 @@ fn blend_pixel_test() {
 
     let pixels = read_all(&ctx, w, h);
     assert_eq!(&pixels[0..4], &[128, 128, 0, 191]);
+}
+
+#[test]
+fn separate_blend_equations_and_constant_color_pixel_oracle() {
+    let (w, h) = (4u32, 4u32);
+    let mut ctx = Context::new(w, h).unwrap();
+    ctx.set_viewport(0, 0, w, h).unwrap();
+    let quad = ctx.create_buffer();
+    ctx.buffer_data(quad, &quad_bytes(0.0, 0.0, 4.0, 4.0), Usage::Static)
+        .unwrap();
+    let vao = ctx.create_vao();
+    ctx.vertex_attrib(vao, 0, quad, 2, 8, 0, 0).unwrap();
+    let solid = ctx.create_program(BuiltinProgram::Solid);
+    ctx.use_program(solid).unwrap();
+    let projection = ortho_pixels(w, h);
+    ctx.uniform_mat4(Uniform::Mvp, &projection).unwrap();
+    ctx.bind_vao(vao).unwrap();
+
+    // Byte-exact destination so the blend oracle does not depend on the
+    // clear-colour encode rounding.
+    ctx.clear(
+        ClearMask::COLOR,
+        [51.0 / 255.0, 77.0 / 255.0, 153.0 / 255.0, 64.0 / 255.0],
+        1.0,
+        0,
+    )
+    .unwrap();
+    ctx.set_blend(true);
+    ctx.blend_func_separate(
+        BlendFactor::ConstantColor,
+        BlendFactor::OneMinusConstantColor,
+        BlendFactor::One,
+        BlendFactor::One,
+    );
+    ctx.blend_equation_separate(BlendEquation::Subtract, BlendEquation::Add);
+    ctx.blend_color([0.25, 0.5, 0.75, 0.5]);
+    ctx.uniform_vec4(Uniform::Color, [0.8, 0.65, 0.4, 0.35])
+        .unwrap();
+    ctx.draw_arrays(Mode::Triangles, 0, 6).unwrap();
+
+    // RGB: src * constant - dst * (1 - constant).
+    // Alpha: src_alpha + dst_alpha, using the separate alpha factors and
+    // equation. If the RGB factors/equation were used for alpha, the result
+    // would be 0, 25 or 70, not 153.
+    let pixels = read_all(&ctx, w, h);
+    for pixel in pixels.as_chunks::<4>().0 {
+        assert_eq!(pixel, &[13, 44, 38, 153]);
+    }
+}
+
+#[test]
+fn color_mask_leaves_masked_channels_unwritten() {
+    let (w, h) = (2u32, 2u32);
+    let mut ctx = Context::new(w, h).unwrap();
+    ctx.set_viewport(0, 0, w, h).unwrap();
+    let quad = ctx.create_buffer();
+    ctx.buffer_data(quad, &quad_bytes(0.0, 0.0, 2.0, 2.0), Usage::Static)
+        .unwrap();
+    let vao = ctx.create_vao();
+    ctx.vertex_attrib(vao, 0, quad, 2, 8, 0, 0).unwrap();
+    let solid = ctx.create_program(BuiltinProgram::Solid);
+    ctx.use_program(solid).unwrap();
+    let projection = ortho_pixels(w, h);
+    ctx.uniform_mat4(Uniform::Mvp, &projection).unwrap();
+    ctx.bind_vao(vao).unwrap();
+
+    ctx.clear(
+        ClearMask::COLOR,
+        [10.0 / 255.0, 20.0 / 255.0, 30.0 / 255.0, 40.0 / 255.0],
+        1.0,
+        0,
+    )
+    .unwrap();
+    ctx.uniform_vec4(
+        Uniform::Color,
+        [200.0 / 255.0, 100.0 / 255.0, 50.0 / 255.0, 25.0 / 255.0],
+    )
+    .unwrap();
+    ctx.color_mask([true, false, true, false]);
+    ctx.draw_arrays(Mode::Triangles, 0, 6).unwrap();
+
+    let pixels = read_all(&ctx, w, h);
+    for pixel in pixels.as_chunks::<4>().0 {
+        assert_eq!(pixel, &[200, 20, 50, 40]);
+    }
+}
+
+#[test]
+fn repeat_wrap_samples_u_and_v_outside_unit_range() {
+    let (w, h) = (4u32, 4u32);
+    let mut ctx = Context::new(w, h).unwrap();
+    ctx.set_viewport(0, 0, w, h).unwrap();
+
+    let texture = ctx.create_texture_2d(2, 2, Format::Rgba8);
+    ctx.texture_sub_image(
+        texture,
+        0,
+        0,
+        0,
+        0,
+        2,
+        2,
+        &[
+            255, 0, 0, 255, // red
+            0, 255, 0, 255, // green
+            0, 0, 255, 255, // blue
+            255, 255, 255, 255, // white
+        ],
+    )
+    .unwrap();
+    ctx.sampler(texture, Filter::Nearest, Filter::Nearest, Wrap::Repeat)
+        .unwrap();
+
+    let buffer = ctx.create_buffer();
+    ctx.buffer_data(
+        buffer,
+        &textured_quad_uv_bytes(0.0, 0.0, 4.0, 4.0, 1.0, 1.0, 3.0, 3.0),
+        Usage::Static,
+    )
+    .unwrap();
+    let vao = ctx.create_vao();
+    ctx.vertex_attrib(vao, 0, buffer, 2, 16, 0, 0).unwrap();
+    ctx.vertex_attrib(vao, 1, buffer, 2, 16, 8, 0).unwrap();
+    let textured = ctx.create_program(BuiltinProgram::Textured);
+    ctx.use_program(textured).unwrap();
+    let projection = ortho_pixels(w, h);
+    ctx.uniform_mat4(Uniform::Mvp, &projection).unwrap();
+    ctx.bind_vao(vao).unwrap();
+    ctx.bind_texture(0, Some(texture)).unwrap();
+
+    ctx.clear(ClearMask::COLOR, [0.0, 0.0, 0.0, 1.0], 1.0, 0)
+        .unwrap();
+    ctx.draw_arrays(Mode::Triangles, 0, 6).unwrap();
+
+    // Pixel centres map to u/v in 1.25, 1.75, 2.25, 2.75. Repeat wraps
+    // these to 0.25, 0.75, 0.25, 0.75, alternating the two texel rows and
+    // columns. Clamp-to-edge would make every pixel white.
+    let pixels = read_all(&ctx, w, h);
+    let pixel = |x: u32, y: u32| -> &[u8] {
+        let start = ((y * w + x) * 4) as usize;
+        &pixels[start..start + 4]
+    };
+    let red = &[255, 0, 0, 255];
+    let green = &[0, 255, 0, 255];
+    let blue = &[0, 0, 255, 255];
+    let white = &[255, 255, 255, 255];
+    assert_eq!(pixel(0, 0), red);
+    assert_eq!(pixel(1, 0), green);
+    assert_eq!(pixel(2, 0), red);
+    assert_eq!(pixel(3, 0), green);
+    assert_eq!(pixel(0, 1), blue);
+    assert_eq!(pixel(1, 1), white);
+    assert_eq!(pixel(0, 2), red);
+    assert_eq!(pixel(1, 3), white);
 }
 
 #[test]
