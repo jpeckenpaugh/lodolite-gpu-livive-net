@@ -834,7 +834,7 @@ fn run() -> Result<(), String> {
                         "bounds",
                         format!(
                             "[{}]",
-                            mesh.bounds.iter().map(|v| num(v)).collect::<Vec<_>>().join(",")
+                            mesh.bounds.iter().map(num).collect::<Vec<_>>().join(",")
                         ),
                     ),
                 ]),
