@@ -126,6 +126,31 @@ log shows `submodules: false` and a `--no-recurse-submodules` fetch. The four
 merged `feature/*` branches were safe-deleted, leaving `main` as the only local
 branch. No version change.
 
+### Operator UX pass · 2026-12-09
+
+The release owner supplied a full UX brief and the implementation owner delivered
+it in `d9e9049`, `284e3b2` and `632a0b7` on `main`: a workload-focused Tests
+workbench with three tabs, grouped model/frame/action/verdict, evidence
+disclosure with focus restoration, `Prior run` labelling, phone and iPad
+breakpoints, and preserved deep links, Run all, Reference and Checkers
+semantics. Paths: `index.html`, `web/panel.css`, `web/panel.js`,
+`docs/WEB_PANEL.md`. The wasm, manifest pins, fixtures, ABI, CSP and panel
+version (`0.1.0`) are unchanged.
+
+Evidence: a temporary Node/CDP harness reported `ALL CHECKS PASSED` at
+390×844, 834×1194 and 1194×834, including all four 50/50 model verdicts, the
+pinned Reference hash, three full-frame Checkers hashes, Run all, model-switch
+"Not run", blocked manifest/wasm recovery, keyboard focus and reduced motion.
+The PM re-ran the harness and the 5,785-assertion smoke gate independently, and
+measured no horizontal overflow at any of the three viewports. Screenshots,
+`results.json` and a harness reference are in
+[`reports/ux-2026-12-09/`](reports/ux-2026-12-09/).
+
+Recorded follow-up: the committed Quickstart PDF and screenshots still show the
+previous stacked layout. Their instructions remain accurate, but the captures
+and `web/quickstart.sh` crop coordinates need one owner-approved regeneration
+before they are treated as current. Not deployed at the time of this record.
+
 ## Model Spin (3D)
 
 All four model spins are implemented, independently accepted, merged to `main`,

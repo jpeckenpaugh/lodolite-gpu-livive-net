@@ -1,0 +1,222 @@
+{
+  "device-phone": {
+    "innerWidth": 390,
+    "innerHeight": 844,
+    "scrollWidth": 390,
+    "screen": [
+      "device"
+    ],
+    "title": "Lodolite GPU",
+    "status": "Device ready"
+  },
+  "device-portrait": {
+    "innerWidth": 834,
+    "innerHeight": 1194,
+    "scrollWidth": 834,
+    "screen": [
+      "device"
+    ],
+    "title": "Lodolite GPU",
+    "status": "Device ready"
+  },
+  "device-landscape": {
+    "innerWidth": 1194,
+    "innerHeight": 834,
+    "scrollWidth": 1194,
+    "screen": [
+      "device"
+    ],
+    "title": "Lodolite GPU",
+    "status": "Device ready"
+  },
+  "phoneGem": {
+    "badge": "✓ PASS",
+    "status": "50/50 frames match",
+    "observed": "✓ 50/50 frames match",
+    "model": "Lodolite gem",
+    "evidenceLabel": "View evidence",
+    "scrollWidth": 390,
+    "innerWidth": 390
+  },
+  "evidence": {
+    "open": true,
+    "focus": "SUMMARY:Evidence & provenance",
+    "text": "50-frame 3D spins of the Lodolite models.Lodolite gem · raw RGBA SHA-256 per frame, 320×320, 10 fps loop. Transparent alpha; the checkerboard is a viewer matte, not rendered pixels.Golden sequence pin: 5c70c72f32b2b503705eb522fe1470e2f66f8792408edb908291530447b951e7Fixture: fixtures/gem-spin/gem_spin.jsonHost wall time: 250.2 ms for the complete 50-frame verification (JavaScript performance.now, this browser). Simulated device cycles: 349,739 (virtual, not wall time).First frames, host time: frame 0: 4.9 ms · frame 1: 4.9 ms · frame 2: 5.1 msStats parity: 1 (renderer agrees) · draws 1 · vertices 1,110 · bytes written 1,258,344"
+  },
+  "afterEsc": {
+    "open": false,
+    "focus": "SUMMARY:Evidence & provenance"
+  },
+  "playback": {
+    "before": "49 / 49",
+    "during": "2 / 49",
+    "playLabel": "Play",
+    "goldenVisible": true,
+    "src": "fixtures/gem-spin/frames/03.png",
+    "goldenHidden": true
+  },
+  "npuReset": {
+    "badge": "Not run",
+    "status": "Ready to verify",
+    "observed": "—",
+    "ngpuName": "NPU board",
+    "instruments": "Prior run",
+    "foot": "Prior run: 3D Workloads · Lodolite gem · 50 frames. Not the current selection (3D Workloads · NPU board). Run to refresh. Host 260.3 ms; 349,739 simulated cycles (virtual)."
+  },
+  "reference": {
+    "verdict": "Single frame matches",
+    "observed": "✓ 0x09bf7db223e17525",
+    "detail": "128x128 deterministic 2D scene: clear, solid and alpha rects, tinted gem sprite.Hash: FNV1A64 · Frame 128×128Expected hash0x09bf7db223e17525Observed hash0x09bf7db223e17525Host wall time: 0.7 ms for 1 frame (JavaScript performance.now). Simulated device cycles: 45,277 (virtual, not wall time).Stats parity: 1 (renderer agrees) · bytes written 123,200 · texture samples 1,024",
+    "badge": "✓ PASS"
+  },
+  "checkersCap": "Preview: a 128 × 128 board crop of frame 2. Verification: three full 1280 × 720 frames are hashed.",
+  "checkers": {
+    "verdict": "3/3 full frames match",
+    "observed": "✓ 6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe85✓ 3836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f31✓ 0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3",
+    "detail": "1280x720 instanced board and procedural sprite; exact fixture hashes.Hash: SHA256 · Frame 1280×720Expected full-frame hashes6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe853836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f310ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3Observed full-frame hashes6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe853836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f310ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3Frames 0/1/2 (initial, first move, second move). The canvas shows a 128×128 board crop of frame 2, upscaled; all three hashes cover the full 1280×720 frame. The same crop explanation is shown beside the preview.Per-frame host time: frame 0: 16.9 ms · frame 1: 15.1 ms · frame 2: 13.4 msHost wall time: 46.3 ms for 3 full frames (JavaScript performance.now). Simulated device cycles: 957,115 (virtual, not wall time).Stats parity: 1 (renderer agrees) · bytes written 3,754,944 · texture samples 0",
+    "badge": "✓ PASS"
+  },
+  "duringRun": {
+    "runDisabled": true,
+    "modelDisabled": true,
+    "verdict": "Verifying 8/50"
+  },
+  "human": {
+    "model": "Human-in-the-Loop",
+    "status": "50/50 frames match",
+    "badge": "✓ PASS"
+  },
+  "buddha": {
+    "model": "Digital Buddha",
+    "status": "50/50 frames match",
+    "badge": "✓ PASS"
+  },
+  "framePersist": {
+    "before": "17 / 49",
+    "after": "17 / 49",
+    "open": true,
+    "badge": "✓ PASS",
+    "model": "Digital Buddha"
+  },
+  "phoneCheckers": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "detailText": "1280x720 instanced board and procedural sprite; exact fixture hashes.Hash: SHA256 · Frame 1280×720Expected full-frame hashes6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe853836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f310ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3Observed full-frame hashes6c76c346c5d4cd8d096b0f9bbc1ea565673764351b2c8f01c67b570f7f1ebe853836c92916ea3033f7de6bc6a5d0143a9f2440dc42961fedb291e30a16dd8f310ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3Frames 0/1/2 (initial, first move, second move). The canvas shows a 128×128 board crop of frame 2, upscaled; all three hashes cover the full 1280×720 frame. The same crop explanation is shown beside the preview.Per-frame host time: frame 0: 13.8 ms · frame 1: 12.1 ms · frame 2: 10.9 msHost wall time: 37.7 ms for 3 full frames (JavaScript performance.now). Simulated device cycles: 957,115 (virtual, not wall time).Stats parity: 1 (renderer agrees) · bytes written 3,754,944 · texture samples 0"
+  },
+  "touch": {
+    "coarse": true,
+    "navHeight": 44,
+    "runHeight": 44
+  },
+  "runAll": {
+    "status": "Run all complete · 3D Workloads PASS · Reference frame PASS · Checkers parity PASS",
+    "badges": [
+      {
+        "id": "model-spin",
+        "badge": "✓ PASS"
+      },
+      {
+        "id": "reference",
+        "badge": "✓ PASS"
+      },
+      {
+        "id": "checkers",
+        "badge": "✓ PASS"
+      }
+    ]
+  },
+  "focusOrder": [
+    {
+      "tag": "A",
+      "text": "Skip to content",
+      "outline": "solid 3px",
+      "visible": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "Device",
+      "outline": "solid 3px",
+      "visible": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "Tests",
+      "outline": "solid 3px",
+      "visible": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "Quickstart",
+      "outline": "solid 3px",
+      "visible": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "About",
+      "outline": "solid 3px",
+      "visible": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "3D Workloads4 models · 50 frames",
+      "outline": "solid 3px",
+      "visible": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "Lodolite gem",
+      "outline": "solid 3px",
+      "visible": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "NPU board",
+      "outline": "solid 3px",
+      "visible": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "Human-in-the-Loop",
+      "outline": "solid 3px",
+      "visible": true
+    }
+  ],
+  "reducedMotion": {
+    "matches": true,
+    "bootAnimation": "0s",
+    "progressTransition": "0s",
+    "scrollBehavior": "auto"
+  },
+  "quickstart": {
+    "src": "web/quickstart.pdf",
+    "downloadDisabled": false,
+    "sub": "4-page guide · PDF",
+    "readRows": 4
+  },
+  "about": {
+    "ui": "0.1.0 (hypervisor)",
+    "build": "wasm-20261209-060654",
+    "abi": "v1 · wasm",
+    "sha": "148965c941b2412b5064b4d45615f6ddd1713406ca4604fa82a8f8d99ecb5c71",
+    "links": [
+      "https://github.com/jpeckenpaugh/lodolite-gpu-livive-net",
+      "https://github.com/jpeckenpaugh/lodolite-livive-net",
+      "https://github.com/jpeckenpaugh/arm-rs-livive-net"
+    ]
+  },
+  "recoveryManifest": {
+    "check": "Fetch manifest",
+    "code": "MANIFEST_FETCH",
+    "expected": "HTTP 200 for web/manifest.json",
+    "observed": "Network error: Failed to fetch",
+    "hint": "Restore web/manifest.json and reload. Copy diagnostics if the artifact is present but rejected.",
+    "appHidden": true
+  },
+  "recoveryWasm": {
+    "check": "Instantiate wasm",
+    "code": "WASM_FETCH",
+    "expected": "HTTP 200 for web/lodolite_gpu_web.wasm",
+    "observed": "Network error: Failed to fetch",
+    "hint": "Restore web/lodolite_gpu_web.wasm and reload. Copy diagnostics if the artifact is present but rejected."
+  }
+}
