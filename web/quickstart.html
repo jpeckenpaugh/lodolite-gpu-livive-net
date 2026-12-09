@@ -206,22 +206,6 @@
     letter-spacing: .02em;
   }
 
-  .hashblock {
-    background: var(--wash);
-    border: 0.7pt solid var(--hair);
-    border-radius: 5pt;
-    padding: 6pt 7pt;
-    font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 6.6pt;
-    line-height: 1.42;
-    word-break: break-all;
-    color: var(--ink-2);
-  }
-  .hashblock .ok { color: var(--green); font-weight: 700; }
-  .hashblock .row { margin-bottom: 3pt; }
-  .hashblock .row:last-child { margin-bottom: 0; }
-  .hashblock b { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; font-size: 7pt; }
-
   .note {
     border-left: 2.2pt solid var(--accent);
     background: #f5f9ff;
@@ -325,7 +309,7 @@
   .p3-secondary h2 { margin-top: 0; }
   .p3-secondary h2:not(:first-child) { margin-top: 9pt; }
   .p3-secondary p { margin-bottom: 5pt; }
-  .p3-secondary .hashblock { font-size: 6.5pt; }
+  .evidence-shot { margin-top: 7pt; }
 
   /* ── Page 4 ──────────────────────────────────────────────────────────── */
 
@@ -467,7 +451,8 @@
       <span class="n">2</span>
       <b>Run and verify</b>
       <span>Run 3D Workloads, Reference frame or Checkers parity. A green PASS
-      means the observed hash equals the pinned manifest fixture.</span>
+      or N/N frames match means the observed hash equals the pinned manifest
+      fixture.</span>
     </div>
     <div>
       <span class="n">3</span>
@@ -496,8 +481,8 @@
     <figure class="figure device-shot">
       <img src="screenshots/crop-device-panel.png" alt="Device screen showing the ready pill, build facts, health, limits and primary actions.">
       <figcaption>Device screen: status pill, build/version, health, limits,
-      actions and source links. On a phone the same panel becomes a single
-      scrolling column with a bottom flight strip.</figcaption>
+      actions and source links. On a phone the panel becomes a single scrolling
+      column under a top segmented control, with a bottom flight strip.</figcaption>
     </figure>
 
     <div class="col device-copy">
@@ -531,7 +516,8 @@
       </div>
 
       <h2>Actions</h2>
-      <p class="small"><b>Run reference frame</b> repeats the boot hash check.
+      <p class="small"><b>Choose a workload</b> opens the Tests workbench on 3D
+      Workloads. <b>Run reference frame</b> repeats the boot hash check.
       <b>Run Checkers parity</b> renders the instanced board for three frames.
       <b>Open Quickstart</b> jumps to the embedded PDF. The source links open the
       GPU, NPU and appliance repositories.</p>
@@ -565,50 +551,41 @@
     <div class="kicker">3D Workloads + tests</div>
   </div>
 
-  <h1>3D Workloads + tests<span class="sub">Four deterministic 50-frame spins with transparent alpha lead Tests; Reference and Checkers remain the baseline checks.</span></h1>
+  <h1>3D Workloads + tests<span class="sub">Three workload tabs lead Tests. 3D Workloads holds four deterministic 50-frame spins with transparent alpha; Reference and Checkers stay one tab away.</span></h1>
 
   <div class="cols p3-top">
     <figure class="figure p3-lead">
-      <img src="screenshots/crop-model-spin.png" alt="3D Workloads card with Human-in-the-Loop selected, a live GPU frame, Play and Verify 50 controls, a frame scrubber, Golden PNG toggle and 50/50 PASS.">
-      <figcaption>3D Workloads leads Tests. Human-in-the-Loop is selected,
-      frame 10 of 49 is on screen over the viewer checkerboard, and Verify 50
-      reports <b>50/50 frames match</b>.</figcaption>
+      <img src="screenshots/crop-model-spin.png" alt="Tests workbench: 3D Workloads, Reference and Checkers tabs above a focused 3D Workloads card with Human-in-the-Loop selected, a live GPU frame, Play and Verify 50 controls, a frame scrubber, Golden PNG toggle, a 50/50 verdict and the closed View evidence control.">
+      <figcaption>Tests is a focused workbench: the tab row selects one workload,
+      and its model picker, frame, primary action and verdict stay together.
+      Human-in-the-Loop is selected at frame 10 of 49, Verify 50 reports
+      <b>50/50 frames match</b>, and evidence stays closed behind
+      <b>View evidence</b>.</figcaption>
     </figure>
 
     <div class="col p3-copy">
-      <h2>One card, four golden loops</h2>
-      <p>Each model is a compact, decimated mesh with baked face colours. The
-      card renders the 320×320 frame live on the wasm GPU; it never replays the
-      golden PNGs. Spins render on a <b>transparent
-      <span class="mono">(0,0,0,0)</span> background</b>: model pixels are alpha
-      255, background pixels alpha 0, so a frame composites over any page. The
-      checkerboard behind the canvas and in the contact sheet is a viewer aid,
-      not part of the render.</p>
+      <h2>One workbench, four golden loops</h2>
+      <p>The three tabs select one workload at a time. Each model is a compact,
+      decimated mesh with baked face colours. The selected card renders the
+      320×320 frame live on the wasm GPU; it never replays the golden PNGs.
+      Spins render on a <b>transparent <span class="mono">(0,0,0,0)</span>
+      background</b>: model pixels are alpha 255, background pixels alpha 0, so
+      a frame composites over any page. The checkerboard behind the canvas and
+      in the contact sheet is a viewer aid, not part of the render.</p>
       <ul class="tight">
         <li><b>Model selector</b> — Lodolite gem, NPU board,
         Human-in-the-Loop or Digital Buddha. Switching resets the loop to
-        frame 0 and loads that model’s fixture.</li>
+        frame 0, loads that model’s fixture and clears the prior verdict.</li>
         <li><b>Play / Pause</b> — loops the 50 frames at 10 fps in the card.</li>
         <li><b>Verify 50</b> — renders the full loop and compares every raw-RGBA
-        SHA-256 with the selected fixture; the badge turns green only on 50/50,
-        and alpha is part of the hashed bytes.</li>
-        <li><b>Scrubber</b> — moves through frames 0–49 without changing the
-        verification result.</li>
-        <li><b>Golden PNG</b> — shows the pinned frame beside the live GPU
-        frame for a visual and hash check.</li>
+        SHA-256 with the selected fixture; the verdict reads
+        <b>N/N frames match</b> only when all 50 agree.</li>
+        <li><b>Scrubber and Golden PNG</b> — step through frames 0–49 without
+        changing the result, or show the pinned frame beside the live one.</li>
+        <li><b>View evidence</b> — appears after a run. Expected and observed
+        hashes, host wall time, counters and provenance stay hidden until it
+        opens.</li>
       </ul>
-      <p class="small" style="margin-bottom:5pt"><b>Expected</b> is the manifest
-      sequence pin. <b>Observed</b> is the per-frame hash result.
-      <b>Host time</b> is wall time for the 50-frame run.</p>
-      <div class="hashblock">
-        <div class="row"><b>Human-in-the-Loop · 50/50</b> · SHA-256<br>
-          expected <span class="mono">{{SEQ_HUMAN}}</span><br>
-          observed <span class="ok">✓ 50/50 frames match</span></div>
-        <div class="row"><b>Golden frame</b> · 320×320 · 10 fps ·
-          one full revolution in 5 s</div>
-        <div class="row"><b>Alpha</b> · background <span class="mono">(0,0,0,0)</span> ·
-          model 255 · checkerboard = viewer aid</div>
-      </div>
     </div>
   </div>
 
@@ -624,22 +601,16 @@
       <p>The card calls <span class="mono">gpu_run_spin(model, frame)</span> for
       every frame. The wasm device matches the native golden run. Verification
       refuses to narrow: manifest, fixture and device must all declare 50
-      frames, and the sequence pins must agree.</p>
+      frames, and the sequence pins must agree. Boot still pins <b>Reference</b>
+      (128×128, FNV-1a 64) and <b>Checkers parity</b> (three 1280×720 SHA-256
+      frames) in their own tabs.</p>
 
-      <h2>Reference and Checkers</h2>
-      <p>Boot still pins <b>Reference</b> (128×128, FNV-1a 64).
-      <b>Checkers parity</b> renders three 1280×720 frames and compares all
-      three SHA-256 hashes. Both remain below 3D Workloads.</p>
-
-      <div class="hashblock">
-        <div class="row"><b>Reference</b> · 128×128 · FNV-1a 64<br>
-          expected <span class="mono">0x09bf7db223e17525</span> ·
-          <span class="ok">✓ identical</span></div>
-        <div class="row"><b>Checkers</b> · 1280×720 · SHA-256<br>
-          three full-frame hashes pinned in the manifest · <span class="ok">✓ PASS</span></div>
-      </div>
-
-
+      <figure class="figure evidence-shot">
+        <img style="width:3.5in" src="screenshots/crop-model-evidence.png" alt="Open Evidence and provenance disclosure showing Hide evidence, the expected SHA-256, the observed 50/50 frames match, host wall time, and draws, instances, vertices, cycles and fragments counters.">
+        <figcaption>Evidence is on demand: <b>View evidence</b> becomes
+        <b>Hide evidence</b> and reveals hashes, host wall time and counters.
+        The facts stay live while hidden, so they are current when opened.</figcaption>
+      </figure>
     </div>
   </div>
 
@@ -672,7 +643,9 @@
 
       <h2>Verify and explore</h2>
       <ul class="tight">
-        <li><b>Quickstart</b> embeds this PDF and offers a download link.</li>
+        <li><b>Quickstart</b> embeds this PDF, offers a download link, and keeps
+        the four verdict explanations behind an <b>(i) How to read a result</b>
+        control.</li>
         <li><b>About</b> lists UI, hypervisor, ABI, renderer, wasm SHA-256,
         toolchain and source links.</li>
         <li>Every run is local. No telemetry and no external requests after the
@@ -691,12 +664,19 @@
       top of Tests</b>; each model verifies its own 50-frame loop independently.</p>
 
       <h2>On a phone</h2>
-      <p class="small" style="margin-bottom:0">The layout collapses to one column
-      with a bottom flight strip that summarises overdraw, traffic, parity and
-      host time.</p>
+      <p class="small" style="margin-bottom:0">The rail becomes a top segmented
+      control and the layout collapses to one column, with a bottom flight strip
+      that summarises overdraw, traffic, parity and host time.</p>
       <div class="phone-strip">
         <img src="screenshots/crop-flight-bar.png" alt="Mobile flight strip: Overdraw, traffic, parity PASS and host time from the 3D run.">
       </div>
+
+      <figure class="figure" style="margin-top:10pt">
+        <img style="width:2.8in" src="screenshots/crop-quickstart-info.png" alt="Quickstart Reading a result heading with the (i) How to read a result button and its open dialog listing Not run, Running, Verified and Failed explanations.">
+        <figcaption><b>How to read a result.</b> Activating the labelled <b>(i)</b>
+        control opens the four verdict explanations; nothing is laid out while
+        it is closed. On a phone it opens as a bottom sheet.</figcaption>
+      </figure>
     </div>
 
     <div class="col p4-col">
