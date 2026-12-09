@@ -91,7 +91,7 @@ its own generated id and hash. The UX and interface contract are recorded in
 
 | Surface | Owner | Paths | Evidence |
 |---|---|---|---|
-| Wasm bridge | bridge owner | `web/wasm/`, `web/build.sh`, `web/lodolite_gpu_web.wasm` | V1 bridge accepted at 31,024 bytes and 131 smoke assertions; current artifact is the 302,935-byte wasm under the 5,785-assertion smoke, reference `0x09bf7db223e17525`, all three Checkers hashes, `web/build.sh --check` reproduces the artifact |
+| Wasm bridge | bridge owner | `web/wasm/`, `web/build.sh`, `web/lodolite_gpu_web.wasm` | V1 bridge accepted at 31,024 bytes and 131 smoke assertions; current artifact is the 321,437-byte wasm under the 5,905-assertion smoke, reference `0x09bf7db223e17525`, all three Checkers hashes, `web/build.sh --check` reproduces the artifact |
 | Frontend | frontend owner | `index.html`, `web/panel.css`, `web/panel.js`, `.nojekyll` | white boot + four checks, Device, visual test cards, Overdraw/Traffic/Velocity/Parity instruments, Quickstart and About; desktop and 390 px |
 | Quickstart | PDF owner | `web/quickstart.pdf`, `web/quickstart.html`, `web/screenshots/`, `web/quickstart.sh` | exactly 4 pages, six embedded screenshots, readable text, embedded in the Quickstart tab |
 
@@ -115,7 +115,7 @@ The committed panel is gated on every push to `main` and every pull request by
 verifies the deployed artifacts rather than rebuilding them: JavaScript syntax,
 `UI_VERSION`/`ui.minVersion` and manifest schema/ABI consistency, wasm magic and
 sha256 against `build.wasmSha256`, the four 50-frame fixture and sequence pins,
-local `index.html` assets, the 5,785-assertion smoke and the 4-page PDF. It
+local `index.html` assets, the 5,905-assertion smoke and the 4-page PDF. It
 checks out with `submodules: false` and needs no secrets.
 
 `sh web/build.sh --check` (byte-identical rebuild) and the 390 px browser check
@@ -217,6 +217,34 @@ rather than panel DOM/canvas work. `poc/gles/examples/spin_bench.rs` repeats the
 `model_spin` command sequence for measurement and fails if any frame digest
 drifts; keep the two aligned. No version change.
 
+## Snapshot & resume (V2 M1) · 2026-12-09
+
+The panel now exposes the GLES snapshot/restore capability as a fourth Tests
+card and `?demo=snapshot`. Six additive wasm exports drive a bounded Checkers
+session: begin at tick 0, step to tick 20, store, step to tick 40 (forward
+hash), restore, step to tick 40 again (restored hash). Both hashes must equal the
+pinned tick-40 hash and differ from tick 20; the restored continuation uses the
+restored context, not a tick-0 rebuild.
+
+Snapshots carry a SHA-256 digest over the stored `LGLE` bytes. Restore checks
+magic/version, digest and structure before replacing live state, so absent,
+header-corrupt and payload-corrupt snapshots fail atomically. Panel version stays
+`0.1.0`, ABI `1`, and every existing Checkers and spin hash is unchanged.
+
+Evidence: `sh web/build.sh --check` reproduces the 321,437-byte wasm (sha256
+`edf4991e5183cbe34b22d5167fe82db2f53fa9e7710bbe56e96f1328c89e0c2b`); smoke
+5,905 assertions; `tools/ux-verify` 171; 70 workspace tests; clippy and
+actionlint clean. The independent verifier reproduced payload corruption at
+surface offsets 2,000, 100,000, 1,000,000 and 3,000,000, each returning an error
+with frame, hash and tick untouched, and confirmed a repaired restore and a
+byte-identical re-store. The digest/kind fix commits are `b986df3`, `0a00abf`,
+`8838c3e`; the card is `098f98f`–`17dd1f5`.
+
+Residual: the drill's expected-hash lookup keys on test id `snapshot`. An
+alternate id with `kind: "snapshot"` passes the capability contract but will not
+run the drill until that lookup is generalized. Not deployed at the time of this
+record.
+
 ## Model Spin (3D)
 
 All four model spins are implemented, independently accepted, merged to `main`,
@@ -238,7 +266,7 @@ alpha 255. The panel previews alpha with a checkerboard.
 |---|---|
 | Native golden | 4 × 50 frames at 320×320; two-run determinism and frame-25 snapshot/restore per model |
 | Web card | one 3D Workloads card with 4-model picker, per-model 50/50 verification, play/pause, scrubber and golden toggle; wasm 302,935 bytes |
-| Gates | 200-frame wasm smoke (5,785 assertions); native/wasm/fixture hashes match; frame-count and sequence mismatches refuse PASS; out-of-range frame/model return negative |
+| Gates | 200-frame wasm smoke (5,905 assertions); native/wasm/fixture hashes match; frame-count and sequence mismatches refuse PASS; out-of-range frame/model return negative |
 | Quickstart | 4-page PDF synced with the 3D Workloads card, four-model contact sheet and manifest-derived build facts |
 
 No version bump; build metadata only.
