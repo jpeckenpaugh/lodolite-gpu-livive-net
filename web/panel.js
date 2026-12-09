@@ -6,13 +6,14 @@
  * and no network access beyond this origin.
  *
  * Screenshot / inspection URL query affordances (normal visits are unchanged):
- *   ?demo=reference | ?demo=checkers
- *        Reaches Device, opens Tests and runs that test once.
+ *   ?demo=reference | ?demo=checkers | ?demo=gem-spin (alias: gem)
+ *        Reaches Device, opens Tests and runs that test once. Gem spin
+ *        verification renders all 50 frames and reports a PASS/FAIL sequence.
  *   ?panel=device | tests | quickstart | about
  *        Opens that section after boot. Combine with ?demo=… if useful.
  *   ?static=1
  *        Disables animations and transitions for stable screenshots.
- * Example: index.html?demo=checkers&static=1
+ * Example: index.html?demo=gem-spin&static=1
  */
 (function () {
   'use strict';
@@ -26,7 +27,7 @@
 
   const REQUIRED_EXPORTS = [
     'gpu_abi_version', 'gpu_health', 'gpu_last_error', 'gpu_reset',
-    'gpu_run_reference', 'gpu_run_checkers',
+    'gpu_run_reference', 'gpu_run_checkers', 'gpu_run_gem', 'gpu_gem_frames',
     'gpu_frame_ptr', 'gpu_frame_len', 'gpu_frame_width', 'gpu_frame_height',
     'gpu_hash_ptr', 'gpu_hash_len', 'gpu_stats_ptr', 'gpu_stats_len'
   ];
@@ -39,6 +40,7 @@
 
   const params = new URLSearchParams(window.location.search);
   const demoParam = (params.get('demo') || '').toLowerCase();
+  const DEMO_ALIASES = { 'reference': 'reference', 'checkers': 'checkers', 'gem': 'gem-spin', 'gem-spin': 'gem-spin' };
   const panelParam = (params.get('panel') || '').toLowerCase();
   const staticMode = params.get('static') === '1';
   if (staticMode) document.documentElement.classList.add('is-static');
@@ -63,7 +65,7 @@
     lastRun: null,
     previewScale: 2,
     instruments: true,
-    demo: (demoParam === 'reference' || demoParam === 'checkers') ? demoParam : null,
+    demo: DEMO_ALIASES[demoParam] || null,
     panel: (['device', 'tests', 'quickstart', 'about'].indexOf(panelParam) >= 0) ? panelParam : null,
     bootChecks: []
   };
@@ -509,6 +511,7 @@
 
   function selectScreen(name, opts) {
     const target = ['device', 'tests', 'quickstart', 'about'].indexOf(name) >= 0 ? name : 'device';
+    if (target !== 'tests') stopAllSpins();
     $$('.screen').forEach((section) => {
       section.hidden = section.dataset.screen !== target;
     });
@@ -601,12 +604,155 @@
 
   /* ── Test cards ─────────────────────────────────────────────────────── */
 
+  function buildSpinCard(test) {
+    const frames = Number(test.frames) || 50;
+    const card = document.createElement('article');
+    card.className = 'card test-card spin-card';
+    card.dataset.test = test.id;
+    card.setAttribute('aria-labelledby', 'test-title-' + test.id);
+    card.innerHTML =
+      '<header class="test-head">' +
+        '<div><h3 id="test-title-' + escapeHtml(test.id) + '">' + escapeHtml(test.label || test.id) + '</h3>' +
+        '<p class="sub">' + escapeHtml(test.width + ' × ' + test.height) + ' · ' +
+          escapeHtml(frames + ' frames · 10 fps') + ' · SHA-256</p></div>' +
+        '<span class="badge" data-badge>Not run</span>' +
+      '</header>' +
+      '<div class="preview spin-preview" data-spin-preview>' +
+        '<figure class="spin-frame">' +
+          '<div class="scaled" data-scaled>' +
+            '<canvas data-canvas width="' + (test.width || 320) + '" height="' + (test.height || 320) + '" ' +
+              'aria-label="' + escapeHtml((test.label || test.id) + ' live GPU frame') + '"></canvas>' +
+          '</div>' +
+          '<figcaption>GPU live</figcaption>' +
+        '</figure>' +
+        '<figure class="spin-frame spin-golden" data-golden-wrap hidden>' +
+          '<img data-golden width="' + (test.width || 320) + '" height="' + (test.height || 320) + '" ' +
+            'alt="Golden PNG for the selected frame">' +
+          '<figcaption data-golden-cap>Golden PNG</figcaption>' +
+        '</figure>' +
+      '</div>' +
+      '<div class="spin-controls">' +
+        '<button class="btn primary compact" type="button" data-play>Play</button>' +
+        '<button class="btn compact" type="button" data-run data-verify>Verify ' + frames + '</button>' +
+        '<label class="spin-scrub">' +
+          '<span>Frame</span>' +
+          '<input type="range" min="0" max="' + (frames - 1) + '" step="1" value="0" data-scrub>' +
+          '<output data-frame>0 / ' + (frames - 1) + '</output>' +
+        '</label>' +
+        '<label class="spin-golden-toggle">' +
+          '<input type="checkbox" data-golden-toggle> Golden PNG' +
+        '</label>' +
+      '</div>' +
+      '<p class="spin-status"><span data-spin-status role="status" aria-live="polite">Not run</span>' +
+        '<span class="meta" data-meta></span></p>' +
+      '<dl class="test-facts">' +
+        '<div><dt>Expected</dt><dd data-expected class="spin-expected">' +
+          escapeHtml(test.expectedSequence || '—') + '</dd></div>' +
+        '<div><dt>Observed</dt><dd data-observed>—</dd></div>' +
+        '<div><dt>Host time</dt><dd data-ms>—</dd></div>' +
+      '</dl>' +
+      '<dl class="counters" data-counters></dl>' +
+      '<details class="detail"><summary>Detail</summary>' +
+        '<div class="detail-body" data-detail>No run yet.</div></details>';
+
+    const scaled = $('[data-scaled]', card);
+    if (scaled) scaled.style.setProperty('--preview-base', (test.width || 320) + 'px');
+
+    const countersEl = $('[data-counters]', card);
+    COUNTER_KEYS.slice(0, 3).forEach((key) => {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = '<dt>' + key.name + '</dt><dd data-c="' + key.id + '">—</dd>';
+      countersEl.appendChild(wrap);
+    });
+    [['Cycles', 'cycles'], ['Fragments', 'fragments']].forEach((pair) => {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = '<dt>' + pair[0] + '</dt><dd data-c="' + pair[1] + '">—</dd>';
+      countersEl.appendChild(wrap);
+    });
+
+    $('#testList').appendChild(card);
+
+    const runBtn = $('[data-run]', card);
+    const playBtn = $('[data-play]', card);
+    const scrub = $('[data-scrub]', card);
+    const goldenToggle = $('[data-golden-toggle]', card);
+    const spin = {
+      frames: frames,
+      frame: 0,
+      timer: 0,
+      playing: false,
+      canvas: $('[data-canvas]', card),
+      playBtn: playBtn,
+      scrub: scrub,
+      frameLabel: $('[data-frame]', card),
+      status: $('[data-spin-status]', card),
+      goldenWrap: $('[data-golden-wrap]', card),
+      goldenImg: $('[data-golden]', card),
+      goldenCap: $('[data-golden-cap]', card),
+      goldenToggle: goldenToggle,
+      preview: $('[data-spin-preview]', card)
+    };
+    spin.golden = false;
+
+    state.cards[test.id] = {
+      el: card,
+      test: test,
+      spin: spin,
+      badge: $('[data-badge]', card),
+      canvas: spin.canvas,
+      runBtn: runBtn,
+      meta: $('[data-meta]', card),
+      observed: $('[data-observed]', card),
+      ms: $('[data-ms]', card),
+      detail: $('[data-detail]', card),
+      counters: {
+        draws: $('[data-c="draws"]', card),
+        instances: $('[data-c="instances"]', card),
+        vertices: $('[data-c="vertices"]', card),
+        fragments: $('[data-c="fragments"]', card),
+        cycles: $('[data-c="cycles"]', card)
+      }
+    };
+
+    runBtn.addEventListener('click', () => runTest(test.id));
+    playBtn.addEventListener('click', () => toggleSpinPlayback(test.id));
+    scrub.addEventListener('input', () => {
+      stopSpinPlayback(test.id);
+      const frame = parseInt(scrub.value, 10) || 0;
+      spin.frame = frame;
+      renderSpinFrame(test.id, frame);
+    });
+    goldenToggle.addEventListener('change', () => {
+      spin.golden = goldenToggle.checked;
+      spin.goldenWrap.hidden = !spin.golden;
+      spin.preview.classList.toggle('has-golden', spin.golden);
+      if (spin.golden) updateGoldenFrame(test.id, spin.frame);
+    });
+
+    // Frame 0 is cheap and gives the card a preview before any run.
+    try { renderSpinFrame(test.id, 0); } catch (_) { /* boot still validates the device */ }
+
+    // Pause the loop when the card scrolls out of view.
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) stopSpinPlayback(test.id);
+        });
+      }, { threshold: 0.15 });
+      observer.observe(card);
+    }
+  }
+
   function buildTestCards() {
     const list = $('#testList');
     list.textContent = '';
     const tests = (state.manifest && state.manifest.tests) || [];
     tests.forEach((test) => {
       state.tests[test.id] = test;
+      if (test.kind === 'spin') {
+        buildSpinCard(test);
+        return;
+      }
       const expected = Array.isArray(test.expected) ? test.expected : [test.expected].filter(Boolean);
       const base = test.id === 'checkers' ? 200 : 96;
       const previewW = test.id === 'checkers' ? 160 : test.width;
@@ -696,6 +842,244 @@
     });
   }
 
+  /* ── Gem spin playback and verification ─────────────────────────────── */
+
+  function spinCard(id) {
+    const card = state.cards[id];
+    return card && card.spin ? card : null;
+  }
+
+  function spinSay(card, text, kind) {
+    const el = card.spin && card.spin.status;
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('is-ok', kind === 'ok');
+    el.classList.toggle('is-bad', kind === 'bad');
+  }
+
+  function updateSpinFrameLabel(card, frame) {
+    const spin = card.spin;
+    if (spin.frameLabel) spin.frameLabel.textContent = frame + ' / ' + (spin.frames - 1);
+    if (spin.scrub && String(spin.scrub.value) !== String(frame)) spin.scrub.value = String(frame);
+  }
+
+  function updateGoldenFrame(id, frame) {
+    const card = spinCard(id);
+    if (!card || !card.spin.goldenImg || !card.spin.golden) return;
+    const spin = card.spin;
+    const file = 'fixtures/gem-spin/frames/' + String(frame).padStart(2, '0') + '.png';
+    if (spin.goldenImg.getAttribute('src') !== file) spin.goldenImg.setAttribute('src', file);
+    if (spin.goldenCap) spin.goldenCap.textContent = 'Golden PNG · frame ' + frame;
+  }
+
+  function renderSpinFrame(id, frame) {
+    const card = spinCard(id);
+    if (!card || !state.instance) return null;
+    const ex = state.instance.exports;
+    const rc = ex.gpu_run_gem(frame);
+    if (rc !== 0) {
+      throw new RunError('GEM_RUN_FAILED', 'gpu_run_gem() = 0',
+        'frame ' + frame + ' returned ' + rc, '');
+    }
+    const stats = readStats(ex);
+    fillCounters(card.counters, stats);
+    let image = null;
+    try { image = readFrame(ex); } catch (_) { image = null; }
+    if (image) drawFrame(card.spin.canvas, image, false);
+    updateSpinFrameLabel(card, frame);
+    if (card.spin.golden) updateGoldenFrame(id, frame);
+    return { stats: stats, frame: image };
+  }
+
+  function stopSpinPlayback(id) {
+    const card = spinCard(id);
+    if (!card) return;
+    if (card.spin.timer) {
+      window.clearInterval(card.spin.timer);
+      card.spin.timer = 0;
+    }
+    card.spin.playing = false;
+    if (card.spin.playBtn) {
+      card.spin.playBtn.textContent = 'Play';
+      card.spin.playBtn.setAttribute('aria-pressed', 'false');
+    }
+  }
+
+  function stopAllSpins() {
+    Object.keys(state.cards).forEach(stopSpinPlayback);
+  }
+
+  function toggleSpinPlayback(id) {
+    const card = spinCard(id);
+    if (!card || !state.ready) return;
+    if (card.spin.playing) {
+      stopSpinPlayback(id);
+      return;
+    }
+    card.spin.playing = true;
+    card.spin.playBtn.textContent = 'Pause';
+    card.spin.playBtn.setAttribute('aria-pressed', 'true');
+    const tick = () => {
+      if (!card.spin.playing) return;
+      const frame = card.spin.frame;
+      try {
+        renderSpinFrame(id, frame);
+      } catch (err) {
+        stopSpinPlayback(id);
+        spinSay(card, 'Frame ' + frame + ' error ' + ((err && err.code) || 'RUN_FAILED'), 'bad');
+        return;
+      }
+      card.spin.frame = (frame + 1) % card.spin.frames;
+    };
+    tick();
+    card.spin.timer = window.setInterval(tick, 100);
+  }
+
+  async function loadGemFixture(test) {
+    if (!test.fixture) {
+      throw new RunError('FIXTURE_MISSING', 'gem-spin fixture path', 'missing',
+        'The manifest gem-spin test has no fixture field.');
+    }
+    let res;
+    try {
+      res = await fetch(test.fixture, { cache: 'no-store' });
+    } catch (err) {
+      throw new RunError('FIXTURE_FETCH', 'HTTP 200 for ' + test.fixture,
+        'Network error: ' + err.message, '');
+    }
+    if (!res.ok) {
+      throw new RunError('FIXTURE_HTTP_' + res.status, 'HTTP 200 for ' + test.fixture,
+        'HTTP ' + res.status, 'The golden fixture is not deployed with this build.');
+    }
+    const json = await res.json();
+    if (!json || !Array.isArray(json.frames) || !json.frames.length) {
+      throw new RunError('FIXTURE_FORMAT', 'a frames array', 'missing frames',
+        'The gem-spin fixture has no frame hashes.');
+    }
+    return json;
+  }
+
+  async function runSpinVerification(card, id) {
+    const fixture = await loadGemFixture(card.test);
+    const ex = state.instance.exports;
+    const test = card.test;
+    const total = Math.min(
+      Number(test.frames) || fixture.frames.length,
+      fixture.frames.length,
+      ex.gpu_gem_frames() >>> 0
+    );
+    const expected = fixture.frames.slice(0, total).map((entry) =>
+      String(entry && entry.raw_sha256 ? entry.raw_sha256 : '').toLowerCase());
+
+    stopSpinPlayback(id);
+    const t0 = performance.now();
+    const hashes = [];
+    const perFrame = [];
+    let stats = readStats(ex);
+    let lastFrame = null;
+    let firstFail = null;
+
+    for (let frame = 0; frame < total; frame += 1) {
+      const start = performance.now();
+      const rc = ex.gpu_run_gem(frame);
+      const ms = performance.now() - start;
+      if (rc !== 0) {
+        throw new RunError('GEM_RUN_FAILED', 'gpu_run_gem() = 0',
+          'frame ' + frame + ' returned ' + rc, '');
+      }
+      const hash = readHash(ex);
+      hashes.push(hash);
+      stats = readStats(ex);
+      try { lastFrame = readFrame(ex); } catch (_) { /* keep previous frame */ }
+      perFrame.push({ frame: frame, ms: ms, hash: hash });
+
+      if (lastFrame && (frame === 0 || frame === total - 1 || frame % 10 === 9)) {
+        try { drawFrame(card.spin.canvas, lastFrame, false); } catch (_) { /* preview only */ }
+      }
+      card.spin.frame = frame;
+      updateSpinFrameLabel(card, frame);
+      if (card.spin.golden) updateGoldenFrame(id, frame);
+      card.meta.textContent = 'Verified ' + (frame + 1) + ' / ' + total;
+
+      if (hash !== expected[frame]) {
+        firstFail = { frame: frame, expected: expected[frame], observed: hash };
+        break;
+      }
+      if (frame % 4 === 3) {
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+      }
+    }
+
+    const matched = firstFail ? hashes.length - 1 : hashes.length;
+    return {
+      pass: !firstFail && matched === total && total > 0,
+      hostMs: performance.now() - t0,
+      hashes: hashes,
+      expected: expected,
+      stats: stats,
+      frame: lastFrame,
+      perFrame: perFrame,
+      matched: matched,
+      total: total,
+      firstFail: firstFail,
+      sequence: fixture.sequence_rgba_sha256 || test.expectedSequence || ''
+    };
+  }
+
+  function applySpinResult(card, result) {
+    setBadge(card, result.pass ? 'pass' : 'fail', result.pass ? '✓ PASS' : '✗ FAIL');
+    card.meta.textContent = result.pass ? 'Verified' : 'Mismatch';
+    card.ms.textContent = result.hostMs.toFixed(1) + ' ms (' + result.total + ' frames)';
+
+    if (result.frame) {
+      try { drawFrame(card.spin.canvas, result.frame, false); } catch (_) { /* keep preview */ }
+    }
+
+    card.observed.classList.remove('hash-list');
+    card.observed.textContent = '';
+    if (result.pass) {
+      spinSay(card, result.total + '/' + result.total + ' frames match', 'ok');
+      card.observed.textContent = '✓ ' + result.total + '/' + result.total + ' frames match';
+    } else {
+      const fail = result.firstFail || { frame: '—', expected: '—', observed: '—' };
+      spinSay(card, result.matched + '/' + result.total +
+        ' frames match · first failing frame ' + fail.frame, 'bad');
+      card.observed.classList.add('hash-list');
+      ['✗ frame ' + fail.frame,
+        'expected ' + truncate(fail.expected, 24),
+        'observed ' + truncate(fail.observed, 24)].forEach((line) => {
+        const row = document.createElement('div');
+        row.textContent = line;
+        card.observed.appendChild(row);
+      });
+    }
+
+    fillCounters(card.counters, result.stats);
+
+    let detail = '';
+    if (card.test.description) detail += '<p>' + escapeHtml(card.test.description) + '</p>';
+    detail += '<p>Raw RGBA SHA-256 per frame, 320×320, 10 fps loop · fixture ' +
+      escapeHtml(card.test.fixture || '—') + '</p>';
+    if (result.sequence) {
+      detail += '<p>Sequence pin ' + escapeHtml(result.sequence) + '</p>';
+    }
+    const sample = result.perFrame.slice(0, 3);
+    if (sample.length) {
+      detail += '<p>' + sample.map((f) =>
+        'frame ' + f.frame + ': ' + f.ms.toFixed(1) + ' ms').join(' · ') + '</p>';
+    }
+    detail += '<p>Stats parity: ' + (Number(result.stats.parity) >= 0.5 ? '1 (renderer agrees)' : '0') +
+      ' · draws ' + fmtInt(result.stats.draws) +
+      ' · vertices ' + fmtInt(result.stats.vertices) +
+      ' · bytes written ' + fmtInt(result.stats.bytesWritten) + '</p>';
+    if (result.firstFail) {
+      detail += '<p>First mismatch at frame ' + escapeHtml(String(result.firstFail.frame)) +
+        ' · expected ' + escapeHtml(result.firstFail.expected) +
+        ' · observed ' + escapeHtml(result.firstFail.observed) + '</p>';
+    }
+    card.detail.innerHTML = detail;
+  }
+
   function setBadge(card, kind, text) {
     card.badge.className = 'badge' + (kind ? ' ' + kind : '');
     card.badge.textContent = text;
@@ -712,13 +1096,14 @@
 
   function setBusyUI() {
     const busy = state.busy;
-    $$('[data-run], #runAll, [data-action]').forEach((btn) => {
+    $$('[data-run], [data-play], #runAll, [data-action]').forEach((btn) => {
       btn.disabled = busy;
     });
     if (!busy) {
       state.cards && Object.keys(state.cards).forEach((id) => {
         const card = state.cards[id];
         if (card && card.runBtn) card.runBtn.disabled = false;
+        if (card && card.spin && card.spin.playBtn) card.spin.playBtn.disabled = false;
       });
     }
   }
@@ -792,17 +1177,21 @@
             code: 'CHECKERS_HASH_MISMATCH', expected: expected.join(', '), observed: raw.hashes.join(', ')
           }
         };
+      } else if (card.spin) {
+        result = await runSpinVerification(card, id);
       } else {
-        throw new RunError('TEST_UNSUPPORTED', 'reference or checkers', id,
+        throw new RunError('TEST_UNSUPPORTED', 'reference, checkers or gem-spin', id,
           'No runner is wired for this manifest test.');
       }
 
-      applyResult(card, id, result);
+      if (card.spin) applySpinResult(card, result);
+      else applyResult(card, id, result);
       state.lastRun = Object.assign({ id: id, label: card.test.label || id }, result);
       updateInstruments(state.lastRun);
       setRunStatus((card.test.label || id) + ': ' + (result.pass ? 'PASS' : 'FAIL') +
         ' · ' + result.hostMs.toFixed(1) + ' ms host');
     } catch (err) {
+      if (card.spin) spinSay(card, 'Error ' + ((err && err.code) || 'UNEXPECTED'), 'bad');
       applyRunError(card, id, err);
       setRunStatus((card.test.label || id) + ': error ' + (err.code || 'UNEXPECTED'));
     } finally {
@@ -894,6 +1283,7 @@
     if (!state.cards.reference || !state.cards.checkers) return;
     await runTest('reference');
     await runTest('checkers');
+    if (state.cards['gem-spin']) await runTest('gem-spin');
   }
 
   /* ── Instruments ────────────────────────────────────────────────────── */
@@ -1089,6 +1479,10 @@
     if (copy) copy.addEventListener('click', copyDiagnostics);
     const retry = $('#rcRetry');
     if (retry) retry.addEventListener('click', () => window.location.reload());
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopAllSpins();
+    });
   }
 
   /* ── Quickstart presence ──────────────────────────────────────────────

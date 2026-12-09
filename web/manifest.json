@@ -2,10 +2,10 @@
   "schema": "lodolite.gpu.harness/1",
   "ui": { "minVersion": "0.1.0" },
   "build": {
-    "id": "wasm-20261209-014941",
+    "id": "wasm-20261209-040627",
     "renderer": "cad3580",
-    "wasmSha256": "cdcb35c05d7948b20653722d9a0e424f11d6e7786c6cfdcaa5cd789b4426b1e1",
-    "builtAt": "2026-12-09T01:49:41Z",
+    "wasmSha256": "412bb70dea17149e74f943909281f4fa7916a5c96d21b601dea32e291cc95774",
+    "builtAt": "2026-12-09T04:06:27Z",
     "toolchain": {
       "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
       "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
@@ -17,6 +17,7 @@
   "capabilities": {
     "reference": true,
     "checkers": true,
+    "gemSpin": true,
     "compute": false,
     "glsl": false,
     "snapshot": false
@@ -43,6 +44,17 @@
       "width": 1280,
       "height": 720,
       "hash": "sha256"
+    },
+    {
+      "id": "gem-spin",
+      "label": "Gem spin",
+      "description": "50-frame 3D spin of the ablated Lodolite gem.",
+      "kind": "spin",
+      "frames": 50,
+      "width": 320,
+      "height": 320,
+      "fixture": "fixtures/gem-spin/gem_spin.json",
+      "expectedSequence": "807339c9c00af0f7754bcc5998817d7f4dab002a3f7aae20867552d1446baa57"
     }
   ],
   "provenance": {

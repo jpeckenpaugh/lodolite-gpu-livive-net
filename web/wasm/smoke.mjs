@@ -27,6 +27,8 @@ const REQUIRED = [
   "gpu_reset",
   "gpu_run_reference",
   "gpu_run_checkers",
+  "gpu_run_gem",
+  "gpu_gem_frames",
   "gpu_frame_ptr",
   "gpu_frame_len",
   "gpu_frame_width",
@@ -143,6 +145,46 @@ rc = exports.gpu_run_checkers(3);
 equal(rc, 0, "gpu_run_checkers(3) return code");
 equal(readHash(), CHECKERS_HASHES[2], "checkers(3) tick600 hash");
 equal(readStats()[7], 1, "checkers(3): parity");
+
+// --- Gem spin --------------------------------------------------------------
+const FIXTURE_URL = new URL("../../fixtures/gem-spin/gem_spin.json", import.meta.url);
+const fixture = JSON.parse(await readFile(fileURLToPath(FIXTURE_URL), "utf8"));
+const gemFrames = fixture.frames.map((entry) => entry.raw_sha256);
+
+equal(exports.gpu_gem_frames(), 50, "gpu_gem_frames()");
+equal(gemFrames.length, 50, "fixture frame count");
+equal(fixture.sequence_rgba_sha256,
+  "807339c9c00af0f7754bcc5998817d7f4dab002a3f7aae20867552d1446baa57",
+  "fixture sequence pin");
+
+let gemMismatches = 0;
+for (let frame = 0; frame < 50; frame += 1) {
+  rc = exports.gpu_run_gem(frame);
+  equal(rc, 0, `gpu_run_gem(${frame}) return code`);
+  equal(exports.gpu_health(), 0, `gem(${frame}) health`);
+  const hash = readHash();
+  if (hash !== gemFrames[frame]) {
+    gemMismatches += 1;
+    if (gemMismatches === 1) {
+      console.log(`  first gem mismatch: frame ${frame} expected ${gemFrames[frame]} observed ${hash}`);
+    }
+  }
+  checkFrame(320, 320);
+  stats = readStats();
+  checkStats(`gem(${frame})`, stats, 1);
+  equal(stats[0], 1, `gem(${frame}): draws`);
+  equal(stats[2], 1110, `gem(${frame}): vertices`);
+  equal(stats[4], 0, `gem(${frame}): no texture samples`);
+  if (frame === 0 || frame === 25 || frame === 49) {
+    console.log(`gem(${frame}): ${hash}`);
+  }
+}
+equal(gemMismatches, 0, "all 50 gem frames match the fixture raw hashes");
+console.log(`gem: 50/50 frames match, first ${gemFrames[0]}, last ${gemFrames[49]}`);
+
+equal(exports.gpu_run_gem(50), -2, "gem out-of-range frame rejected");
+ok(exports.gpu_health() !== 0, "gem out-of-range frame raises health");
+ok(exports.gpu_last_error() !== 0, "gem out-of-range frame records an error");
 
 equal(exports.gpu_run_checkers(99), -2, "out-of-range frame rejected");
 ok(exports.gpu_health() !== 0, "out-of-range frame raises health");
