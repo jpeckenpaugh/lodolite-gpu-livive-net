@@ -30,6 +30,10 @@ efforts:
 - **GLES M0–M4 accepted** on `main`; `poc/gles` is `no_std` + `alloc`, forbids
   `unsafe`, no external production deps. **63 tests**, clippy clean.
 - **Web panel V1 is live:** <https://lodolite-gpu.livive.net/>.
+  - Manifest capability flags are enforced at boot: the panel refuses to render
+    if a declared test lacks its enabled flag (`CAPABILITY_MISMATCH`) or a
+    `true` flag has no handler (`CAPABILITY_UNSUPPORTED`); see the Web exposure
+    section of `docs/gles-es32-matrix.md`.
   - panel `0.1.0`, harness contract `lodolite.gpu.harness/1`, ABI `1`
   - build `wasm-20261209-060654`, wasm **302,935 bytes**, sha256
     `148965c941b2412b5064b4d45615f6ddd1713406ca4604fa82a8f8d99ecb5c71`
