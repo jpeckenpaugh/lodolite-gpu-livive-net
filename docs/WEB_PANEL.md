@@ -44,13 +44,46 @@ white empty page
 |---|---|
 | **Boot** | white field, small mark, four checked steps, thin progress line |
 | **Device** | status pill, build/version, health, limits, primary actions, test cards |
-| **Tests** | 3D Workloads card (four model spins), Reference frame, Checkers parity; shared detail sheet |
-| **Instruments** | compute/coverage, traffic, velocity, parity; desktop rail, mobile flight strip |
+| **Tests** | workload tabs for 3D Workloads (four model spins), Reference frame and Checkers parity; one focused work area, verdict, evidence disclosure |
+| **Instruments** | compute/coverage, traffic, velocity, parity; desktop/wide-tablet rail, portrait/mobile flight strip |
 | **Quickstart** | embedded 4-page PDF + download; primary reference for new/returning visitors |
 | **About** | UI/hypervisor/ABI/renderer versions, wasm hash, toolchain chain, source links |
 
 The **Device** screen is the landing screen after boot. Top-level navigation is
 a segmented control on mobile and a narrow left rail on desktop.
+
+### 3.1 Tests workbench and verdict (UX pass 2026-12-09)
+
+Tests is a workload-focused workbench rather than a stack of equally dense
+cards:
+
+- **Choose.** A three-way tab list (3D Workloads, Reference, Checkers) selects
+  one work area. Only the selected workload is visible; its model picker, frame,
+  playback, primary action and verdict stay together.
+- **Verdict.** A named state block precedes the evidence. States are `Ready`
+  (neutral), `Running` (accent), `Verified` (green, text label plus check) and
+  `Failed` (red, text label plus bang). Successful 3D reports
+  `N/N frames match`; Reference reports a single-frame result; Checkers reports
+  `3/3 full frames match` and states that its preview is a cropped board while
+  three full 1280 × 720 frames are hashed.
+- **Evidence.** `Evidence & provenance` is an inline disclosure. It carries
+  expected and observed hashes in full (wrapped, never horizontally scrolled),
+  fixture and sequence pins, stats parity, host wall time scoped to the run and
+  simulated cycles labelled virtual. On a mismatch the control label becomes
+  `Inspect mismatch evidence`; failures also offer a retry.
+- **Currency.** Switching workload or model clears the badge, observed values
+  and verdict so a prior PASS is never inherited. Instruments keep the last run's
+  readings but mark them `Prior run` and name the current selection until a new
+  run completes. `Run all` still runs each workload in sequence.
+- **Focus.** Opening evidence moves focus to its summary. `Esc` closes the
+  disclosure and restores focus to the summary. Workload tabs support arrow,
+  Home and End navigation. Touch targets are at least 44 px on coarse pointers.
+- **Breakpoints.** At 1024 px and wider the navigation rail and instrument rail
+  sit beside the work area; on short landscape tablets the rendered frame is
+  capped at `40vh` so controls and verdict remain visible. Below 1024 px the rail
+  becomes a top segmented control and instruments move to the flight strip.
+  Below 600 px the Tests title block and explanation collapse; the frame is
+  capped at 220 px so workload, frame, action and verdict lead the screen.
 
 ## 4. Visual language
 
@@ -197,6 +230,11 @@ Constraints:
 
 Generation is a committed script (`web/quickstart.sh` or equivalent) using
 headless Chrome; the PDF is committed so Pages needs no build.
+
+The committed PDF and screenshots predate the 2026-12-09 Tests workbench UX
+pass. Their instructions remain accurate, but the card layout and crop
+coordinates shown in the guide are from the earlier stack. Regenerate the guide
+once through its documented workflow before treating those captures as current.
 
 ## 8. Deployment
 
