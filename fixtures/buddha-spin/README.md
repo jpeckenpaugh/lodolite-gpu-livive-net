@@ -2,13 +2,14 @@
 
 Compact, deterministic low-poly version of the Digital Buddha for the 320×320
 GPU spin demo. The source GLB is not committed. The fixture contains the compact
-asset, its metadata and a static preview:
+asset, its metadata, a preview and the 50 golden frames:
 
 | File | Purpose |
 |---|---|
 | `buddha_spin.bin` | `LGSP` v1 triangle soup: positions, indices, one RGBA colour per face |
-| `buddha_spin.json` | source pin, reduction/colour metadata, palette, camera, spin parameters |
+| `buddha_spin.json` | source pin, reduction/colour metadata, palette, camera, spin parameters, per-frame hashes |
 | `preview.png` | 320×320 static frame-0 preview (not a golden frame) |
+| `frames/00.png … 49.png` | 50 lossless 320×320 golden frames |
 
 The asset is **1,996 triangles** and **5,988 unwelded vertices**, in **103,832
 bytes**. The source mesh is 4,747,102 triangles / 2,927,068 vertices, read from:
@@ -139,6 +140,20 @@ and `preview.png`.
 
 ## Golden frames
 
-This fixture deliberately has no per-frame hashes yet. Frame generation and the
-50-frame manifest are a separate work package; `buddha_spin.json` carries the
-camera, background, spin axis and angle formula those frames must use.
+`frames/00.png … 49.png` are the native golden frames. `buddha_spin.json`
+records each frame's `index`, `angle_deg`, `raw_sha256` and `png_sha256`, plus
+`sequence_rgba_sha256`:
+
+```text
+c96b4fe7fb6fec342f9f8693a3aab1d27afe0292e76c03a959b395034f243114
+```
+
+Raw hashes are canonical for GPU parity; PNG hashes pin the committed files.
+Verify with:
+
+```sh
+python3 tools/model_spin_frames.py --fixture fixtures/buddha-spin --check
+```
+
+The native renderer is `poc/gles/examples/model_spin.rs`; evidence is in
+`reports/buddha-spin.json`.

@@ -106,20 +106,26 @@ and no external requests. The independent reviewer accepted the local panel on
 390 px layouts, the Quickstart PDF, recovery paths, CSP/network scope, and the
 absence of fake data. The live URL was verified after deployment.
 
-## Gem Spin trial (3D)
+## Model Spin (3D)
 
-The first 3D model-spin trial is implemented, independently accepted, merged to
-`main`, and live at <https://lodolite-gpu.livive.net/?demo=gem-spin> on
-2026-12-09. The plan and decisions are in [`docs/MODEL_SPIN.md`](docs/MODEL_SPIN.md);
+The gem-spin trial is live on `main`. All four model spins are implemented,
+independently accepted, and integrated into one top-of-Tests 3D Workloads card
+on `feature/model-spin`; the final 4-page Quickstart sync and merge/deploy are
+pending. The plan and decisions are in [`docs/MODEL_SPIN.md`](docs/MODEL_SPIN.md);
 the panel version remains `0.1.0`.
+
+| Asset | Triangles | Golden sequence |
+|---|---:|---|
+| Lodolite gem | 370 | `807339c9…baa57` |
+| NPU board | 786 | `cea169ec…f467dd2` |
+| Human-in-the-Loop | 1,200 | `6df63444…d1063120` |
+| Digital Buddha | 1,996 | `c96b4fe7…f243114` |
 
 | Surface | Evidence |
 |---|---|
-| Ablated asset | 370 triangles / 1,110 vertices / 19,280 bytes; source GLB SHA-256 `a18f2607…bc6251`; bin `0790fca3…f655a` |
-| Native golden | 50 frames at 320×320; raw sequence `807339c9…baa57`; two-run determinism and frame-25 snapshot/restore |
-| Web card | `gpu_run_gem(frame)`, 50/50 PASS, play/pause, scrubber, golden toggle; wasm 95,165 bytes |
-| Negative controls | altered hash fails at frame 17; altered angle fails at frame 33; out-of-range frame returns `-2`; truncated fixture now fails the frame-count gate |
-| Deferred | Quickstart PDF/3D figure intentionally not updated yet; sync after all four model spins |
+| Native golden | 4 × 50 frames at 320×320; two-run determinism and frame-25 snapshot/restore per model |
+| Web card | one 3D Workloads card with 4-model picker, per-model 50/50 verification, play/pause, scrubber and golden toggle; wasm 302,951 bytes |
+| Gates | 200-frame wasm smoke (5,361 assertions); native/wasm/fixture hashes match; frame-count and sequence mismatches refuse PASS; out-of-range frame/model return negative |
+| Deferred | Quickstart PDF/3D figure intentionally not updated yet; single sync after all four model spins |
 
-Next is Wave 2: generalize the model-spin format and ablate the NPU board,
-Human-in-the-Loop and Digital Buddha. No version bump; build metadata only.
+No version bump; build metadata only.

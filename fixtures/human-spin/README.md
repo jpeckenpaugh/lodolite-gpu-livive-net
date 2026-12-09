@@ -1,15 +1,15 @@
 # Human-in-the-Loop Spin asset
 
 Compact, deterministic low-poly version of the Human-in-the-Loop figure for the
-320×320 GPU spin demo. The source GLB is not committed. This fixture contains
-the compact asset, its metadata, and a static preview; the golden frames and
-per-frame hashes are produced later by the shared model-spin renderer.
+320×320 GPU spin demo. The source GLB is not committed. The fixture contains the
+compact asset, its metadata, a preview and the 50 golden frames:
 
 | File | Purpose |
 |---|---|
 | `human_spin.bin` | `LGSP` v1 triangle soup: positions, indices, one RGBA colour per face |
-| `human_spin.json` | source pin, reduction/colour metadata, palette, camera, frame/spin parameters |
+| `human_spin.json` | source pin, reduction/colour metadata, palette, camera, frame/spin parameters, per-frame hashes |
 | `preview.png` | 320×320 static frame-0 preview (not a golden frame) |
+| `frames/00.png … 49.png` | 50 lossless 320×320 golden frames |
 
 The asset is **1,200 triangles** and **3,600 unwelded vertices**, in **62,440
 bytes**. The source mesh is 960,210 triangles / 541,954 vertices, read from:
@@ -137,3 +137,23 @@ Check the metadata syntax with:
 ```sh
 python3 -m json.tool fixtures/human-spin/human_spin.json >/dev/null
 ```
+
+## Golden frames
+
+`frames/00.png … 49.png` are the native golden frames. `human_spin.json` records
+each frame's `index`, `angle_deg`, `raw_sha256` and `png_sha256`, plus
+`sequence_rgba_sha256`:
+
+```text
+6df63444298ea2353cc0d8bcc5c4c93d6536f82a0baf8e0c69d5e789d1063120
+```
+
+Raw hashes are canonical for GPU parity; PNG hashes pin the committed files.
+Verify with:
+
+```sh
+python3 tools/model_spin_frames.py --fixture fixtures/human-spin --check
+```
+
+The native renderer is `poc/gles/examples/model_spin.rs`; evidence is in
+`reports/human-spin.json`.

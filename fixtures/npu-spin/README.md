@@ -1,15 +1,15 @@
 # NPU Board Spin asset
 
 Compact, deterministic low-poly version of the NPU board for the 320×320 GPU
-spin demo. The source GLB is not committed. This fixture contains only the
-compact asset, its metadata and a static preview; the golden frames are added
-by a later package.
+spin demo. The source GLB is not committed. The fixture contains the compact
+asset, its metadata, a preview and the 50 golden frames:
 
 | File | Purpose |
 |---|---|
 | `npu_spin.bin` | `LGSP` v1 triangle soup: positions, indices, one RGBA colour per face |
-| `npu_spin.json` | source pin, reduction/colour metadata, palette, camera, spin parameters (no frame hashes yet) |
+| `npu_spin.json` | source pin, reduction/colour metadata, palette, camera, spin parameters, per-frame hashes |
 | `preview.png` | 320×320 frame-0 inspection preview (not a golden frame) |
+| `frames/00.png … 49.png` | 50 lossless 320×320 golden frames |
 
 The asset is **786 triangles** and **2,358 unwelded vertices**, in **40,912
 bytes**. The source mesh is 3,121,790 triangles / 1,860,673 vertices, read
@@ -146,7 +146,20 @@ Two consecutive runs of the default command produce byte-identical `.bin`,
 
 ## Golden frames
 
-Not present in this fixture yet. `npu_spin.json` has an empty `frames` array;
-the frame renderer is expected to fill it with 50 entries carrying
-`index`, `angle_deg` and `raw_sha256`, plus `sequence_rgba_sha256`, following
-the gem-spin manifest contract.
+`frames/00.png … 49.png` are the native golden frames. `npu_spin.json` records
+each frame's `index`, `angle_deg`, `raw_sha256` and `png_sha256`, plus
+`sequence_rgba_sha256`:
+
+```text
+cea169ec99385c93804e49d60029856e0d9ea5b064a5b22915eb9f92ef467dd2
+```
+
+Raw hashes are canonical for GPU parity; PNG hashes pin the committed files.
+Verify with:
+
+```sh
+python3 tools/model_spin_frames.py --fixture fixtures/npu-spin --check
+```
+
+The native renderer is `poc/gles/examples/model_spin.rs`; evidence is in
+`reports/npu-spin.json`.
