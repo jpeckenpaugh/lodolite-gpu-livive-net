@@ -17,6 +17,7 @@ efforts:
 | [`../som.md`](../som.md) · [`../pov.md`](../pov.md) | Original NPU sprint contract and adopted decisions. Historical but authoritative for that work. |
 | [`gles-profile.md`](gles-profile.md) | GLES capability profile: M0 pipeline, M1/M1b measurement, M2 compute, M3 debug, M4 GLSL. |
 | [`gles-glsl.md`](gles-glsl.md) | Restricted GLSL ES 3.00 grammar, IR, stage interface and limitations. |
+| [`gles-es32-matrix.md`](gles-es32-matrix.md) | ES 3.2 core capability gap matrix: what `poc/gles` implements, what the panel exposes, and the open gaps. |
 | [`gles-m1-m3-plan.md`](gles-m1-m3-plan.md) | Historical M1–M3 dispatch plan; not an acceptance record. |
 | [`WEB_PANEL.md`](WEB_PANEL.md) | Device-first web panel UX, manifest/ABI contract, V1 scope and acceptance. |
 | [`MODEL_SPIN.md`](MODEL_SPIN.md) | 3D model-spin initiative: ablation, golden frames, transparent alpha, four-model wave and decisions. |

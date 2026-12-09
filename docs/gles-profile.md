@@ -5,7 +5,8 @@ Status: **M0–M4 accepted by the PM after independent review and merged to
 OpenGL ES capability initiative. It is
 intentionally a *capability profile*, not an ES 3.2 conformance claim. "3.2.6" is
 a revision of the 3.2 specification; the feature set was frozen in 2015. We adopt
-the workload-driven subset below.
+the workload-driven subset below. The row-by-row ES 3.2 core gap analysis at
+commit `d599520` is in [gles-es32-matrix.md](gles-es32-matrix.md).
 
 ## Objective
 
