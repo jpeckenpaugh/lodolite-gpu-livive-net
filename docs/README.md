@@ -20,6 +20,7 @@ efforts:
 | [`gles-m1-m3-plan.md`](gles-m1-m3-plan.md) | Historical M1–M3 dispatch plan; not an acceptance record. |
 | [`WEB_PANEL.md`](WEB_PANEL.md) | Device-first web panel UX, manifest/ABI contract, V1 scope and acceptance. |
 | [`MODEL_SPIN.md`](MODEL_SPIN.md) | 3D model-spin initiative: ablation, golden frames, transparent alpha, four-model wave and decisions. |
+| [`COMPONENT_NAMES.md`](COMPONENT_NAMES.md) | Component vocabulary: control panel, JavaScript host, Wasm GPU, and the manifest boundary. |
 | [`../web/README.md`](../web/README.md) | Web build, ABI, smoke test, goldens, PDF and deploy notes. |
 | [`upstream-proposal.md`](upstream-proposal.md) | NPU upstream benchmark-only proposal; user decision pending. |
 
