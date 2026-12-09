@@ -635,6 +635,23 @@ a:hover { text-decoration: underline; }
   color: var(--secondary);
 }
 .spin-golden-toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+.model-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  margin: 0 0 12px;
+  gap: 3px;
+}
+.model-picker button {
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Two columns keep the full "Human-in-the-Loop" label readable at every
+   width; the card column is never wide enough for four comfortable cells. */
 .spin-status {
   display: flex;
   flex-wrap: wrap;

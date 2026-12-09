@@ -810,21 +810,26 @@ fn hex_nibble(byte: u8) -> Option<u8> {
 }
 
 // ---------------------------------------------------------------------------
-// Gem spin scene (320x320, 50-frame orthographic Y spin)
+// Model spin scenes (320x320, 50-frame orthographic Y spin)
 // ---------------------------------------------------------------------------
 //
-// The asset is the `LGSP` v1 triangle soup documented in
-// `fixtures/gem-spin/README.md`; it is embedded at build time so the bridge has
-// no fetch path. The GLSL, camera and spin match
-// `poc/gles/examples/gem_spin.rs` exactly.
+// Each asset is an `LGSP` v1 triangle soup documented in its fixture README;
+// they are embedded at build time so the bridge has no fetch path. The GLSL,
+// camera and spin match `poc/gles/examples/model_spin.rs` exactly.
+//
+// Registry order is the manifest order: 0 gem, 1 npu, 2 human, 3 buddha.
 
-const GEM_WIDTH: u32 = 320;
-const GEM_HEIGHT: u32 = 320;
-const GEM_FRAME_COUNT: u32 = 50;
+const SPIN_WIDTH: u32 = 320;
+const SPIN_HEIGHT: u32 = 320;
+const SPIN_FRAME_COUNT: u32 = 50;
+const SPIN_MODEL_COUNT: u32 = 4;
 
-const GEM_BIN: &[u8] = include_bytes!("../../../fixtures/gem-spin/gem_spin.bin");
+const SPIN_GEM_BIN: &[u8] = include_bytes!("../../../fixtures/gem-spin/gem_spin.bin");
+const SPIN_NPU_BIN: &[u8] = include_bytes!("../../../fixtures/npu-spin/npu_spin.bin");
+const SPIN_HUMAN_BIN: &[u8] = include_bytes!("../../../fixtures/human-spin/human_spin.bin");
+const SPIN_BUDDHA_BIN: &[u8] = include_bytes!("../../../fixtures/buddha-spin/buddha_spin.bin");
 
-const GEM_VERTEX_SOURCE: &str = r#"#version 300 es
+const SPIN_VERTEX_SOURCE: &str = r#"#version 300 es
 in vec4 a_pos;
 in vec4 a_color;
 out vec4 v_color;
@@ -835,7 +840,7 @@ void main() {
 }
 "#;
 
-const GEM_FRAGMENT_SOURCE: &str = r#"#version 300 es
+const SPIN_FRAGMENT_SOURCE: &str = r#"#version 300 es
 precision mediump float;
 in vec4 v_color;
 out vec4 o_color;
@@ -844,32 +849,110 @@ void main() {
 }
 "#;
 
-/// Camera contract (`fixtures/gem-spin/gem_spin.json`), premultiplied to
-/// `P · V` on the host in f32 and pinned here bit-for-bit. The wasm bridge is
-/// `no_std` and has no trigonometry, so `R_y(2πi/50)` is likewise a pinned
-/// table of `(cos, sin)` f32 values. Both tables are exactly what the native
-/// example computes; the per-frame multiply below is the same f32 `mul`.
-const GEM_VIEW_PROJECTION: [f32; 16] = [
-    f32::from_bits(0x3f40fa62),
-    f32::from_bits(0x3dd901f6),
-    f32::from_bits(0xbc295ce1),
-    f32::from_bits(0x00000000),
-    f32::from_bits(0x00000000),
-    f32::from_bits(0xbf5db92c),
-    f32::from_bits(0xbb93924c),
-    f32::from_bits(0x00000000),
-    f32::from_bits(0xbef12c10),
-    f32::from_bits(0x3e2da477),
-    f32::from_bits(0xbc8784c2),
-    f32::from_bits(0x00000000),
-    f32::from_bits(0x00000000),
-    f32::from_bits(0x00000000),
-    f32::from_bits(0xbf66e30b),
-    f32::from_bits(0x3f800000),
+/// One embedded model: its validated `LGSP` bytes and the camera contract from
+/// the matching `*_spin.json`, premultiplied to `P · V` in f32 and pinned here
+/// bit-for-bit. The wasm bridge is `no_std` and has no trigonometry, so the
+/// per-frame `R_y(2πi/50)` is likewise a pinned table of `(cos, sin)` f32
+/// values. Both are exactly what the native `model_spin` example computes; the
+/// per-frame multiply below is the same f32 `mul`.
+struct SpinModel {
+    bin: &'static [u8],
+    view_projection: [f32; 16],
+}
+
+const SPIN_MODELS: [SpinModel; SPIN_MODEL_COUNT as usize] = [
+    // 0 · Lodolite gem — eye (2.581687, 1.124755, 4.131563), ortho 2.25.
+    SpinModel {
+        bin: SPIN_GEM_BIN,
+        view_projection: [
+            f32::from_bits(0x3f40fa62),
+            f32::from_bits(0x3dd901f6),
+            f32::from_bits(0xbc295ce1),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0xbf5db92c),
+            f32::from_bits(0xbb93924c),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0xbef12c10),
+            f32::from_bits(0x3e2da477),
+            f32::from_bits(0xbc8784c2),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0xbf66e30b),
+            f32::from_bits(0x3f800000),
+        ],
+    },
+    // 1 · NPU board — eye (1.918988, 3.715724, 2.740599), ortho 2.9.
+    SpinModel {
+        bin: SPIN_NPU_BIN,
+        view_projection: [
+            f32::from_bits(0x3f109f69),
+            f32::from_bits(0x3e9682ae),
+            f32::from_bits(0xbbfbc701),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0xbeec45b8),
+            f32::from_bits(0xbc73c1e8),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0xbeca8825),
+            f32::from_bits(0x3ed6f383),
+            f32::from_bits(0xbc33c9a5),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0x33b08d3d),
+            f32::from_bits(0xb3b08d3d),
+            f32::from_bits(0xbf66e30b),
+            f32::from_bits(0x3f800000),
+        ],
+    },
+    // 2 · Human-in-the-Loop — eye (2.591696, 1.039558, 4.147581), ortho 2.15.
+    SpinModel {
+        bin: SPIN_HUMAN_BIN,
+        view_projection: [
+            f32::from_bits(0x3f49f42b),
+            f32::from_bits(0x3dd1e617),
+            f32::from_bits(0xbc2a04f8),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0xbf68ef84),
+            f32::from_bits(0xbb8864b2),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0xbefc63b3),
+            f32::from_bits(0x3e27f443),
+            f32::from_bits(0xbc880b42),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0xbf66e30b),
+            f32::from_bits(0x3f800000),
+        ],
+    },
+    // 3 · Digital Buddha — eye (2.445369, 1.039558, 4.235503), ortho 2.35.
+    SpinModel {
+        bin: SPIN_BUDDHA_BIN,
+        view_projection: [
+            f32::from_bits(0x3f3caed8),
+            f32::from_bits(0x3db5315a),
+            f32::from_bits(0xbc206b8d),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0xbf551c7e),
+            f32::from_bits(0xbb8864b2),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0xbed9df54),
+            f32::from_bits(0x3e1ceae3),
+            f32::from_bits(0xbc8aed8a),
+            f32::from_bits(0x00000000),
+            f32::from_bits(0x3459df52),
+            f32::from_bits(0xb359df52),
+            f32::from_bits(0xbf66e30b),
+            f32::from_bits(0x3f800000),
+        ],
+    },
 ];
 
 /// `(cos, sin)` of `theta_i = 2π·i/50`, i = 0..49, as f32.
-const GEM_ROTATION: [(f32, f32); GEM_FRAME_COUNT as usize] = [
+const SPIN_ROTATION: [(f32, f32); SPIN_FRAME_COUNT as usize] = [
     (f32::from_bits(0x3f800000), f32::from_bits(0x00000000)),
     (f32::from_bits(0x3f7dfb3b), f32::from_bits(0x3e00575b)),
     (f32::from_bits(0x3f77f511), f32::from_bits(0x3e7ea890)),
@@ -924,42 +1007,42 @@ const GEM_ROTATION: [(f32, f32); GEM_FRAME_COUNT as usize] = [
 
 /// Parsed `LGSP` triangle soup, already expanded into the interleaved
 /// `x y z w r g b a` vertex stream the VAO expects.
-struct GemMesh {
+struct SpinMesh {
     vertices: Vec<f32>,
     vertex_count: u32,
 }
 
-fn gem_u32(offset: usize) -> Result<u32, ()> {
-    let bytes = GEM_BIN.get(offset..offset + 4).ok_or(())?;
+fn spin_u32(bin: &[u8], offset: usize) -> Result<u32, ()> {
+    let bytes = bin.get(offset..offset + 4).ok_or(())?;
     Ok(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
-fn gem_f32(offset: usize) -> Result<f32, ()> {
-    let bytes = GEM_BIN.get(offset..offset + 4).ok_or(())?;
+fn spin_f32(bin: &[u8], offset: usize) -> Result<f32, ()> {
+    let bytes = bin.get(offset..offset + 4).ok_or(())?;
     Ok(f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
-/// Validate and expand the embedded `LGSP` v1 file. Every read is bounds
+/// Validate and expand an embedded `LGSP` v1 file. Every read is bounds
 /// checked; a malformed fixture returns `Err` instead of panicking.
-fn load_gem() -> Result<GemMesh, ()> {
-    if GEM_BIN.len() < 40 {
+fn load_spin_mesh(bin: &[u8]) -> Result<SpinMesh, ()> {
+    if bin.len() < 40 {
         return Err(());
     }
-    if GEM_BIN.get(0..4) != Some(b"LGSP") {
+    if bin.get(0..4) != Some(b"LGSP") {
         return Err(());
     }
-    if gem_u32(4)? != 1 {
+    if spin_u32(bin, 4)? != 1 {
         return Err(());
     }
-    let vertex_count = gem_u32(8)?;
-    let index_count = gem_u32(12)?;
+    let vertex_count = spin_u32(bin, 8)?;
+    let index_count = spin_u32(bin, 12)?;
     if index_count % 3 != 0 || vertex_count == 0 || vertex_count != index_count {
         return Err(());
     }
     let triangle_count = index_count / 3;
     let mut bounds = [0.0f32; 6];
     for (axis, bound) in bounds.iter_mut().enumerate() {
-        *bound = gem_f32(16 + axis * 4)?;
+        *bound = spin_f32(bin, 16 + axis * 4)?;
     }
 
     let positions_start = 40usize;
@@ -969,7 +1052,7 @@ fn load_gem() -> Result<GemMesh, ()> {
     let colors_start = indices_start.checked_add(indices_len).ok_or(())?;
     let colors_len = (triangle_count as usize).checked_mul(4).ok_or(())?;
     let expected_len = colors_start.checked_add(colors_len).ok_or(())?;
-    if GEM_BIN.len() != expected_len {
+    if bin.len() != expected_len {
         return Err(());
     }
 
@@ -978,7 +1061,7 @@ fn load_gem() -> Result<GemMesh, ()> {
     let mut max = [f32::NEG_INFINITY; 3];
     for index in 0..vertex_count as usize {
         for axis in 0..3 {
-            let value = gem_f32(positions_start + (index * 3 + axis) * 4)?;
+            let value = spin_f32(bin, positions_start + (index * 3 + axis) * 4)?;
             if !value.is_finite() {
                 return Err(());
             }
@@ -997,7 +1080,7 @@ fn load_gem() -> Result<GemMesh, ()> {
     // The soup's index array must be the identity; the colour of record `t`
     // then applies to the three vertices 3t..3t+2.
     for index in 0..index_count as usize {
-        if gem_u32(indices_start + index * 4)? != index as u32 {
+        if spin_u32(bin, indices_start + index * 4)? != index as u32 {
             return Err(());
         }
     }
@@ -1005,7 +1088,7 @@ fn load_gem() -> Result<GemMesh, ()> {
     let mut vertices = Vec::with_capacity(vertex_count as usize * 8);
     for triangle in 0..triangle_count as usize {
         let color_offset = colors_start + triangle * 4;
-        let color_bytes = GEM_BIN.get(color_offset..color_offset + 4).ok_or(())?;
+        let color_bytes = bin.get(color_offset..color_offset + 4).ok_or(())?;
         let color = [
             color_bytes[0] as f32 / 255.0,
             color_bytes[1] as f32 / 255.0,
@@ -1025,14 +1108,14 @@ fn load_gem() -> Result<GemMesh, ()> {
         return Err(());
     }
 
-    Ok(GemMesh {
+    Ok(SpinMesh {
         vertices,
         vertex_count,
     })
 }
 
 /// Column-major 4x4 multiply, identical to the native example.
-fn gem_mul(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
+fn spin_mul(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
     let mut out = [0.0f32; 16];
     for column in 0..4 {
         for row in 0..4 {
@@ -1047,8 +1130,8 @@ fn gem_mul(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
 }
 
 /// Column-major right-handed rotation about +Y for a frame index.
-fn gem_rotation(frame: u32) -> [f32; 16] {
-    let (cos, sin) = match GEM_ROTATION.get(frame as usize) {
+fn spin_rotation(frame: u32) -> [f32; 16] {
+    let (cos, sin) = match SPIN_ROTATION.get(frame as usize) {
         Some(value) => *value,
         None => (1.0, 0.0),
     };
@@ -1057,31 +1140,34 @@ fn gem_rotation(frame: u32) -> [f32; 16] {
     ]
 }
 
-struct GemScene {
+struct SpinScene {
     ctx: Context,
     program: ProgramId,
     vao: VaoId,
     draw_count: u32,
 }
 
-static mut GEM_SCENE: Option<GemScene> = None;
-/// Set when the embedded fixture or the scene could not be created.
-static mut GEM_SCENE_ERROR: u32 = 0;
+static mut SPIN_SCENES: [Option<SpinScene>; SPIN_MODEL_COUNT as usize] =
+    [None, None, None, None];
+/// Per-model flag set when the embedded fixture or the scene could not be
+/// created, so the ABI can distinguish a bad fixture from a render failure.
+static mut SPIN_SCENE_ERRORS: [u32; SPIN_MODEL_COUNT as usize] = [0; SPIN_MODEL_COUNT as usize];
 
-impl GemScene {
-    fn new() -> Result<Self, Error> {
-        let mesh = match load_gem() {
+impl SpinScene {
+    fn new(model: u32) -> Result<Self, Error> {
+        let spec = &SPIN_MODELS[model as usize];
+        let mesh = match load_spin_mesh(spec.bin) {
             Ok(mesh) => mesh,
             Err(()) => {
                 unsafe {
-                    GEM_SCENE_ERROR = 1;
+                    SPIN_SCENE_ERRORS[model as usize] = 1;
                 }
                 return Err(Error::InvalidParameter);
             }
         };
 
-        let mut ctx = Context::new(GEM_WIDTH, GEM_HEIGHT)?;
-        ctx.set_viewport(0, 0, GEM_WIDTH, GEM_HEIGHT)?;
+        let mut ctx = Context::new(SPIN_WIDTH, SPIN_HEIGHT)?;
+        ctx.set_viewport(0, 0, SPIN_WIDTH, SPIN_HEIGHT)?;
         ctx.set_blend(false);
         ctx.set_stencil_test(false);
         ctx.set_scissor_test(false);
@@ -1099,7 +1185,8 @@ impl GemScene {
         ctx.vertex_attrib(vao, 0, buffer, 4, 32, 0, 0)?;
         ctx.vertex_attrib(vao, 3, buffer, 4, 32, 16, 0)?;
 
-        let program = match ctx.create_program_from_source(GEM_VERTEX_SOURCE, GEM_FRAGMENT_SOURCE) {
+        let program = match ctx.create_program_from_source(SPIN_VERTEX_SOURCE, SPIN_FRAGMENT_SOURCE)
+        {
             Ok(program) => program,
             Err(_) => return Err(Error::InvalidParameter),
         };
@@ -1114,39 +1201,41 @@ impl GemScene {
     }
 }
 
-fn gem_scene() -> Result<&'static mut GemScene, Error> {
+fn spin_scene(model: u32) -> Result<&'static mut SpinScene, Error> {
     unsafe {
-        let slot = &mut *core::ptr::addr_of_mut!(GEM_SCENE);
+        let slots = &mut *core::ptr::addr_of_mut!(SPIN_SCENES);
+        let slot = &mut slots[model as usize];
         if slot.is_none() {
-            *slot = Some(GemScene::new()?);
+            *slot = Some(SpinScene::new(model)?);
         }
         Ok(slot.as_mut().unwrap())
     }
 }
 
-fn render_gem(frame: u32) -> Result<[u8; 32], Error> {
-    let scene = gem_scene()?;
+fn render_spin(model: u32, frame: u32) -> Result<[u8; 32], Error> {
+    let spec = &SPIN_MODELS[model as usize];
+    let scene = spin_scene(model)?;
     let before = scene.ctx.counters();
 
     scene
         .ctx
         .clear(ClearMask::ALL, rgba([8, 10, 18, 255]), 1.0, 0)?;
     scene.ctx.use_program(scene.program)?;
-    let mvp = gem_mul(&GEM_VIEW_PROJECTION, &gem_rotation(frame));
+    let mvp = spin_mul(&spec.view_projection, &spin_rotation(frame));
     scene.ctx.set_uniform_mat4("u_mvp", &mvp)?;
     scene.ctx.bind_vao(scene.vao)?;
     scene
         .ctx
         .draw_arrays(Mode::Triangles, 0, scene.draw_count)?;
 
-    let len = (GEM_WIDTH as usize) * (GEM_HEIGHT as usize) * 4;
+    let len = (SPIN_WIDTH as usize) * (SPIN_HEIGHT as usize) * 4;
     unsafe {
         scene
             .ctx
-            .read_pixels(0, 0, GEM_WIDTH, GEM_HEIGHT, frame_mut(len))?;
+            .read_pixels(0, 0, SPIN_WIDTH, SPIN_HEIGHT, frame_mut(len))?;
         FRAME_LEN = len as u32;
-        FRAME_WIDTH = GEM_WIDTH;
-        FRAME_HEIGHT = GEM_HEIGHT;
+        FRAME_WIDTH = SPIN_WIDTH;
+        FRAME_HEIGHT = SPIN_HEIGHT;
     }
 
     let digest = unsafe { sha256(frame_ref(len)) };
@@ -1249,36 +1338,66 @@ pub extern "C" fn gpu_run_checkers(frame: u32) -> i32 {
     }
 }
 
-/// Render one Gem Spin frame (0..49). Returns 0 on success, -2 for a frame
+/// Number of models in the spin registry (4: gem, npu, human, buddha).
+#[no_mangle]
+pub extern "C" fn gpu_spin_models() -> u32 {
+    SPIN_MODEL_COUNT
+}
+
+/// Number of frames in every spin loop.
+#[no_mangle]
+pub extern "C" fn gpu_spin_frames() -> u32 {
+    SPIN_FRAME_COUNT
+}
+
+/// Render one frame (0..49) of one model (0..3) into the shared frame buffer.
+///
+/// Returns 0 on success, -4 for a model outside the registry, -2 for a frame
 /// outside the 50-frame loop, and -1/-3 for a render or fixture failure.
 #[no_mangle]
-pub extern "C" fn gpu_run_gem(frame: u32) -> i32 {
+pub extern "C" fn gpu_run_spin(model: u32, frame: u32) -> i32 {
     unsafe {
         HEALTH = 0;
         LAST_ERROR = 0;
-        GEM_SCENE_ERROR = 0;
+        if (model as usize) < SPIN_MODEL_COUNT as usize {
+            SPIN_SCENE_ERRORS[model as usize] = 0;
+        }
     }
-    if frame >= GEM_FRAME_COUNT {
+    if model >= SPIN_MODEL_COUNT {
+        unsafe {
+            HEALTH |= 8;
+            LAST_ERROR = 7;
+        }
+        return -4;
+    }
+    if frame >= SPIN_FRAME_COUNT {
         unsafe {
             HEALTH |= 8;
             LAST_ERROR = 4;
         }
         return -2;
     }
-    match render_gem(frame) {
+    match render_spin(model, frame) {
         Ok(_) => 0,
         Err(_) => unsafe {
             HEALTH |= 1;
-            LAST_ERROR = if GEM_SCENE_ERROR != 0 { 6 } else { 5 };
-            -if GEM_SCENE_ERROR != 0 { 3 } else { 1 }
+            let fixture_error = SPIN_SCENE_ERRORS[model as usize] != 0;
+            LAST_ERROR = if fixture_error { 6 } else { 5 };
+            -if fixture_error { 3 } else { 1 }
         },
     }
 }
 
-/// Number of frames in the Gem Spin loop.
+/// Compatibility alias for the first spin model (the gem).
+#[no_mangle]
+pub extern "C" fn gpu_run_gem(frame: u32) -> i32 {
+    gpu_run_spin(0, frame)
+}
+
+/// Compatibility alias for the spin loop length.
 #[no_mangle]
 pub extern "C" fn gpu_gem_frames() -> u32 {
-    GEM_FRAME_COUNT
+    SPIN_FRAME_COUNT
 }
 
 #[no_mangle]

@@ -6,14 +6,18 @@
  * and no network access beyond this origin.
  *
  * Screenshot / inspection URL query affordances (normal visits are unchanged):
- *   ?demo=reference | ?demo=checkers | ?demo=gem-spin (alias: gem)
- *        Reaches Device, opens Tests and runs that test once. Gem spin
- *        verification renders all 50 frames and reports a PASS/FAIL sequence.
+ *   ?demo=reference | ?demo=checkers | ?demo=model-spin
+ *        Reaches Device, opens Tests and runs that test once. Model spin
+ *        verification renders all 50 frames of the selected model and reports
+ *        a PASS/FAIL sequence. `?demo=gem-spin` and `?demo=gem` are aliases
+ *        for model-spin with the gem selected.
+ *   ?model=gem | npu | human | buddha
+ *        Selects the 3D Workloads model (default gem).
  *   ?panel=device | tests | quickstart | about
  *        Opens that section after boot. Combine with ?demo=… if useful.
  *   ?static=1
  *        Disables animations and transitions for stable screenshots.
- * Example: index.html?demo=gem-spin&static=1
+ * Example: index.html?demo=model-spin&model=npu&static=1
  */
 (function () {
   'use strict';
@@ -27,7 +31,8 @@
 
   const REQUIRED_EXPORTS = [
     'gpu_abi_version', 'gpu_health', 'gpu_last_error', 'gpu_reset',
-    'gpu_run_reference', 'gpu_run_checkers', 'gpu_run_gem', 'gpu_gem_frames',
+    'gpu_run_reference', 'gpu_run_checkers', 'gpu_run_spin', 'gpu_spin_models',
+    'gpu_spin_frames', 'gpu_run_gem', 'gpu_gem_frames',
     'gpu_frame_ptr', 'gpu_frame_len', 'gpu_frame_width', 'gpu_frame_height',
     'gpu_hash_ptr', 'gpu_hash_len', 'gpu_stats_ptr', 'gpu_stats_len'
   ];
@@ -40,7 +45,16 @@
 
   const params = new URLSearchParams(window.location.search);
   const demoParam = (params.get('demo') || '').toLowerCase();
-  const DEMO_ALIASES = { 'reference': 'reference', 'checkers': 'checkers', 'gem': 'gem-spin', 'gem-spin': 'gem-spin' };
+  const DEMO_ALIASES = {
+    'reference': 'reference',
+    'checkers': 'checkers',
+    'model-spin': 'model-spin',
+    'gem': 'model-spin',
+    'gem-spin': 'model-spin'
+  };
+  const SPIN_MODEL_IDS = ['gem', 'npu', 'human', 'buddha'];
+  const modelParam = (params.get('model') || '').toLowerCase();
+  const initialModel = SPIN_MODEL_IDS.indexOf(modelParam) >= 0 ? modelParam : 'gem';
   const panelParam = (params.get('panel') || '').toLowerCase();
   const staticMode = params.get('static') === '1';
   if (staticMode) document.documentElement.classList.add('is-static');
@@ -66,6 +80,7 @@
     previewScale: 2,
     instruments: true,
     demo: DEMO_ALIASES[demoParam] || null,
+    model: initialModel,
     panel: (['device', 'tests', 'quickstart', 'about'].indexOf(panelParam) >= 0) ? panelParam : null,
     bootChecks: []
   };
@@ -604,8 +619,45 @@
 
   /* ── Test cards ─────────────────────────────────────────────────────── */
 
+  function spinModelsFor(test) {
+    if (Array.isArray(test.models) && test.models.length) {
+      return test.models.filter((m) => m && m.id).map((m) => ({
+        id: m.id,
+        label: m.label || m.id,
+        fixture: m.fixture || '',
+        framesDir: m.framesDir || '',
+        expectedSequence: String(m.expectedSequence || '').toLowerCase()
+      }));
+    }
+    // Compatibility fallback for a single-model spin manifest entry.
+    return [{
+      id: 'gem',
+      label: 'Lodolite gem',
+      fixture: test.fixture || '',
+      framesDir: 'fixtures/gem-spin/frames',
+      expectedSequence: String(test.expectedSequence || '').toLowerCase()
+    }];
+  }
+
   function buildSpinCard(test) {
     const frames = Number(test.frames) || 50;
+    const models = spinModelsFor(test);
+    let initialIndex = 0;
+    for (let i = 0; i < models.length; i += 1) {
+      if (models[i].id === state.model) { initialIndex = i; break; }
+    }
+    const initial = models[initialIndex];
+
+    let picker = '';
+    if (models.length > 1) {
+      picker = '<div class="segmented model-picker" role="radiogroup" aria-label="3D model" data-model-picker>' +
+        models.map((m, index) =>
+          '<button type="button" role="radio" data-model="' + escapeHtml(m.id) + '" ' +
+            'aria-checked="' + (index === initialIndex ? 'true' : 'false') + '">' +
+            escapeHtml(m.label) + '</button>').join('') +
+        '</div>';
+    }
+
     const card = document.createElement('article');
     card.className = 'card test-card spin-card';
     card.dataset.test = test.id;
@@ -617,13 +669,14 @@
           escapeHtml(frames + ' frames · 10 fps') + ' · SHA-256</p></div>' +
         '<span class="badge" data-badge>Not run</span>' +
       '</header>' +
+      picker +
       '<div class="preview spin-preview" data-spin-preview>' +
         '<figure class="spin-frame">' +
           '<div class="scaled" data-scaled>' +
             '<canvas data-canvas width="' + (test.width || 320) + '" height="' + (test.height || 320) + '" ' +
-              'aria-label="' + escapeHtml((test.label || test.id) + ' live GPU frame') + '"></canvas>' +
+              'aria-label="' + escapeHtml(initial.label + ' live GPU frame') + '"></canvas>' +
           '</div>' +
-          '<figcaption>GPU live</figcaption>' +
+          '<figcaption>GPU live · <span data-model-name>' + escapeHtml(initial.label) + '</span></figcaption>' +
         '</figure>' +
         '<figure class="spin-frame spin-golden" data-golden-wrap hidden>' +
           '<img data-golden width="' + (test.width || 320) + '" height="' + (test.height || 320) + '" ' +
@@ -647,7 +700,7 @@
         '<span class="meta" data-meta></span></p>' +
       '<dl class="test-facts">' +
         '<div><dt>Expected</dt><dd data-expected class="spin-expected">' +
-          escapeHtml(test.expectedSequence || '—') + '</dd></div>' +
+          escapeHtml(initial.expectedSequence || '—') + '</dd></div>' +
         '<div><dt>Observed</dt><dd data-observed>—</dd></div>' +
         '<div><dt>Host time</dt><dd data-ms>—</dd></div>' +
       '</dl>' +
@@ -681,6 +734,10 @@
       frame: 0,
       timer: 0,
       playing: false,
+      models: models,
+      modelIndex: initialIndex,
+      fixtureToken: 0,
+      fixtures: {},
       canvas: $('[data-canvas]', card),
       playBtn: playBtn,
       scrub: scrub,
@@ -690,7 +747,9 @@
       goldenImg: $('[data-golden]', card),
       goldenCap: $('[data-golden-cap]', card),
       goldenToggle: goldenToggle,
-      preview: $('[data-spin-preview]', card)
+      preview: $('[data-spin-preview]', card),
+      picker: $('[data-model-picker]', card),
+      modelName: $('[data-model-name]', card)
     };
     spin.golden = false;
 
@@ -701,6 +760,7 @@
       badge: $('[data-badge]', card),
       canvas: spin.canvas,
       runBtn: runBtn,
+      expected: $('[data-expected]', card),
       meta: $('[data-meta]', card),
       observed: $('[data-observed]', card),
       ms: $('[data-ms]', card),
@@ -728,6 +788,16 @@
       spin.preview.classList.toggle('has-golden', spin.golden);
       if (spin.golden) updateGoldenFrame(test.id, spin.frame);
     });
+    if (spin.picker) {
+      spin.picker.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-model]');
+        if (!btn) return;
+        selectSpinModel(test.id, btn.dataset.model);
+      });
+    }
+
+    state.model = initial.id;
+    loadSpinFixture(state.cards[test.id], initialIndex);
 
     // Frame 0 is cheap and gives the card a preview before any run.
     try { renderSpinFrame(test.id, 0); } catch (_) { /* boot still validates the device */ }
@@ -845,11 +915,15 @@
     });
   }
 
-  /* ── Gem spin playback and verification ─────────────────────────────── */
+  /* ── 3D workload playback and verification ──────────────────────────── */
 
   function spinCard(id) {
     const card = state.cards[id];
     return card && card.spin ? card : null;
+  }
+
+  function spinModel(card) {
+    return card.spin.models[card.spin.modelIndex] || card.spin.models[0];
   }
 
   function spinSay(card, text, kind) {
@@ -870,18 +944,66 @@
     const card = spinCard(id);
     if (!card || !card.spin.goldenImg || !card.spin.golden) return;
     const spin = card.spin;
-    const file = 'fixtures/gem-spin/frames/' + String(frame).padStart(2, '0') + '.png';
+    const model = spinModel(card);
+    const dir = model.framesDir || ('fixtures/' + model.id + '-spin/frames');
+    const file = dir + '/' + String(frame).padStart(2, '0') + '.png';
     if (spin.goldenImg.getAttribute('src') !== file) spin.goldenImg.setAttribute('src', file);
-    if (spin.goldenCap) spin.goldenCap.textContent = 'Golden PNG · frame ' + frame;
+    if (spin.goldenCap) {
+      spin.goldenCap.textContent = 'Golden PNG · ' + model.label + ' · frame ' + frame;
+    }
+  }
+
+  function resetSpinRunState(card) {
+    setBadge(card, '', 'Not run');
+    card.meta.textContent = '';
+    card.observed.classList.remove('hash-list');
+    card.observed.textContent = '—';
+    card.ms.textContent = '—';
+    card.detail.textContent = 'No run yet.';
+    Object.keys(card.counters).forEach((key) => {
+      if (card.counters[key]) card.counters[key].textContent = '—';
+    });
+    spinSay(card, 'Not run');
+  }
+
+  function selectSpinModel(id, modelId) {
+    const card = spinCard(id);
+    if (!card) return;
+    const spin = card.spin;
+    let index = -1;
+    for (let i = 0; i < spin.models.length; i += 1) {
+      if (spin.models[i].id === modelId) { index = i; break; }
+    }
+    if (index < 0 || index === spin.modelIndex) return;
+
+    stopSpinPlayback(id);
+    spin.modelIndex = index;
+    spin.frame = 0;
+    state.model = spin.models[index].id;
+    if (spin.picker) {
+      $$('[data-model]', spin.picker).forEach((btn) => {
+        btn.setAttribute('aria-checked', String(btn.dataset.model === modelId));
+      });
+    }
+    const model = spinModel(card);
+    if (spin.modelName) spin.modelName.textContent = model.label;
+    if (card.expected) card.expected.textContent = model.expectedSequence || '—';
+    resetSpinRunState(card);
+    updateSpinFrameLabel(card, 0);
+    updateGoldenFrame(id, 0);
+    loadSpinFixture(card, index);
+
+    // Reset the canvas to the new model's frame 0 and pause playback.
+    try { renderSpinFrame(id, 0); } catch (_) { /* fixture/device error surfaces on run */ }
   }
 
   function renderSpinFrame(id, frame) {
     const card = spinCard(id);
     if (!card || !state.instance) return null;
     const ex = state.instance.exports;
-    const rc = ex.gpu_run_gem(frame);
+    const rc = ex.gpu_run_spin(card.spin.modelIndex >>> 0, frame);
     if (rc !== 0) {
-      throw new RunError('GEM_RUN_FAILED', 'gpu_run_gem() = 0',
+      throw new RunError('SPIN_RUN_FAILED', 'gpu_run_spin() = 0',
         'frame ' + frame + ' returned ' + rc, '');
     }
     const stats = readStats(ex);
@@ -938,32 +1060,67 @@
     card.spin.timer = window.setInterval(tick, 100);
   }
 
-  async function loadGemFixture(test) {
-    if (!test.fixture) {
-      throw new RunError('FIXTURE_MISSING', 'gem-spin fixture path', 'missing',
-        'The manifest gem-spin test has no fixture field.');
+  async function fetchSpinFixture(model) {
+    if (!model.fixture) {
+      throw new RunError('FIXTURE_MISSING', 'model-spin fixture path', 'missing',
+        'The manifest model ' + model.id + ' has no fixture field.');
     }
     let res;
     try {
-      res = await fetch(test.fixture, { cache: 'no-store' });
+      res = await fetch(model.fixture, { cache: 'no-store' });
     } catch (err) {
-      throw new RunError('FIXTURE_FETCH', 'HTTP 200 for ' + test.fixture,
+      throw new RunError('FIXTURE_FETCH', 'HTTP 200 for ' + model.fixture,
         'Network error: ' + err.message, '');
     }
     if (!res.ok) {
-      throw new RunError('FIXTURE_HTTP_' + res.status, 'HTTP 200 for ' + test.fixture,
+      throw new RunError('FIXTURE_HTTP_' + res.status, 'HTTP 200 for ' + model.fixture,
         'HTTP ' + res.status, 'The golden fixture is not deployed with this build.');
     }
     const json = await res.json();
     if (!json || !Array.isArray(json.frames) || !json.frames.length) {
       throw new RunError('FIXTURE_FORMAT', 'a frames array', 'missing frames',
-        'The gem-spin fixture has no frame hashes.');
+        'The ' + model.id + ' fixture has no frame hashes.');
     }
     return json;
   }
 
+  function loadSpinFixture(card, index) {
+    const spin = card.spin;
+    const model = spin.models[index];
+    const token = (spin.fixtureToken += 1);
+    if (spin.fixtures[model.id]) return Promise.resolve(spin.fixtures[model.id]);
+    return fetchSpinFixture(model).then((json) => {
+      spin.fixtures[model.id] = json;
+      // Only refresh the visible status if this model is still selected.
+      if (spin.modelIndex === index && spin.fixtureToken === token) {
+        const expected = String(model.expectedSequence || '').toLowerCase();
+        const pin = String(json.sequence_rgba_sha256 || '').toLowerCase();
+        if (expected && pin && expected !== pin) {
+          spinSay(card, 'Fixture sequence mismatch', 'bad');
+        }
+      }
+      return json;
+    }).catch((err) => {
+      if (spin.modelIndex === index && spin.fixtureToken === token) {
+        spinSay(card, 'Fixture error ' + ((err && err.code) || 'FIXTURE'), 'bad');
+      }
+      return null;
+    });
+  }
+
+  async function fixtureFor(card) {
+    const spin = card.spin;
+    const model = spinModel(card);
+    if (!spin.fixtures[model.id]) {
+      const json = await fetchSpinFixture(model);
+      spin.fixtures[model.id] = json;
+    }
+    return spin.fixtures[model.id];
+  }
+
   async function runSpinVerification(card, id) {
-    const fixture = await loadGemFixture(card.test);
+    const model = spinModel(card);
+    const fixture = await fixtureFor(card);
     const ex = state.instance.exports;
     const test = card.test;
 
@@ -972,25 +1129,35 @@
     // shortest of the three.
     const declaredFrames = Number(test.frames);
     const fixtureFrames = fixture.frames.length;
-    const deviceFrames = ex.gpu_gem_frames() >>> 0;
+    const deviceFrames = ex.gpu_spin_frames() >>> 0;
+    const declaredModels = Array.isArray(test.models) ? test.models.length : 1;
+    const deviceModels = ex.gpu_spin_models() >>> 0;
     if (declaredFrames !== fixtureFrames || declaredFrames !== deviceFrames) {
-      throw new RunError('GEM_FRAME_COUNT_MISMATCH',
-        'manifest.frames == fixture.frames == gpu_gem_frames()',
+      throw new RunError('SPIN_FRAME_COUNT_MISMATCH',
+        'manifest.frames == fixture.frames == gpu_spin_frames()',
         'manifest ' + declaredFrames + ' · fixture ' + fixtureFrames + ' · device ' + deviceFrames,
         'The manifest, the golden fixture and the wasm device disagree on the ' +
         'frame count. Verification is refused rather than narrowed to a subset.');
     }
+    if (declaredModels !== deviceModels || card.spin.modelIndex >= deviceModels) {
+      throw new RunError('SPIN_MODEL_COUNT_MISMATCH',
+        'manifest.models.length == gpu_spin_models()',
+        'manifest ' + declaredModels + ' · device ' + deviceModels +
+          ' · selected ' + card.spin.modelIndex,
+        'The manifest and the wasm device disagree on the model registry.');
+    }
     const total = declaredFrames;
 
-    const expectedSequence = String(test.expectedSequence || '').toLowerCase();
+    const expectedSequence = String(model.expectedSequence || '').toLowerCase();
     const fixtureSequence = String(fixture.sequence_rgba_sha256 || '').toLowerCase();
     if (!expectedSequence || expectedSequence !== fixtureSequence) {
-      throw new RunError('GEM_SEQUENCE_MISMATCH',
+      throw new RunError('SPIN_SEQUENCE_MISMATCH',
         expectedSequence || '(manifest expectedSequence)',
         fixtureSequence || '(fixture sequence_rgba_sha256)',
-        'The fixture sequence pin does not match the manifest; the golden set ' +
-        'is not the one this build was verified against.');
+        'The ' + model.label + ' fixture sequence pin does not match the ' +
+        'manifest; the golden set is not the one this build was verified against.');
     }
+    if (card.expected) card.expected.textContent = model.expectedSequence;
 
     const expected = fixture.frames.map((entry) =>
       String(entry && entry.raw_sha256 ? entry.raw_sha256 : '').toLowerCase());
@@ -1005,10 +1172,10 @@
 
     for (let frame = 0; frame < total; frame += 1) {
       const start = performance.now();
-      const rc = ex.gpu_run_gem(frame);
+      const rc = ex.gpu_run_spin(card.spin.modelIndex >>> 0, frame);
       const ms = performance.now() - start;
       if (rc !== 0) {
-        throw new RunError('GEM_RUN_FAILED', 'gpu_run_gem() = 0',
+        throw new RunError('SPIN_RUN_FAILED', 'gpu_run_spin() = 0',
           'frame ' + frame + ' returned ' + rc, '');
       }
       const hash = readHash(ex);
@@ -1046,7 +1213,8 @@
       matched: matched,
       total: total,
       firstFail: firstFail,
-      sequence: fixture.sequence_rgba_sha256 || test.expectedSequence || ''
+      sequence: fixture.sequence_rgba_sha256 || model.expectedSequence || '',
+      model: model
     };
   }
 
@@ -1080,10 +1248,11 @@
 
     fillCounters(card.counters, result.stats);
 
+    const model = result.model || spinModel(card);
     let detail = '';
     if (card.test.description) detail += '<p>' + escapeHtml(card.test.description) + '</p>';
-    detail += '<p>Raw RGBA SHA-256 per frame, 320×320, 10 fps loop · fixture ' +
-      escapeHtml(card.test.fixture || '—') + '</p>';
+    detail += '<p>' + escapeHtml(model.label) + ' · raw RGBA SHA-256 per frame, ' +
+      '320×320, 10 fps loop · fixture ' + escapeHtml(model.fixture || '—') + '</p>';
     if (result.sequence) {
       detail += '<p>Sequence pin ' + escapeHtml(result.sequence) + '</p>';
     }

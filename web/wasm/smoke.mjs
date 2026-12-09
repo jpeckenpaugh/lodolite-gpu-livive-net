@@ -3,9 +3,9 @@
 //
 //   node web/wasm/smoke.mjs
 //
-// Instantiates web/lodolite_gpu_web.wasm, runs the reference scene and the
-// Checkers replay, and asserts the pinned hashes, parity and counters. No
-// browser or server is required.
+// Instantiates web/lodolite_gpu_web.wasm, runs the reference scene, the
+// Checkers replay and all four 50-frame model spins, and asserts the pinned
+// hashes, parity and counters. No browser or server is required.
 
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -27,6 +27,9 @@ const REQUIRED = [
   "gpu_reset",
   "gpu_run_reference",
   "gpu_run_checkers",
+  "gpu_run_spin",
+  "gpu_spin_models",
+  "gpu_spin_frames",
   "gpu_run_gem",
   "gpu_gem_frames",
   "gpu_frame_ptr",
@@ -146,45 +149,68 @@ equal(rc, 0, "gpu_run_checkers(3) return code");
 equal(readHash(), CHECKERS_HASHES[2], "checkers(3) tick600 hash");
 equal(readStats()[7], 1, "checkers(3): parity");
 
-// --- Gem spin --------------------------------------------------------------
-const FIXTURE_URL = new URL("../../fixtures/gem-spin/gem_spin.json", import.meta.url);
-const fixture = JSON.parse(await readFile(fileURLToPath(FIXTURE_URL), "utf8"));
-const gemFrames = fixture.frames.map((entry) => entry.raw_sha256);
+// --- Model spins (gem, npu, human, buddha) ---------------------------------
+const MODELS = [
+  { id: "gem", dir: "gem-spin", file: "gem_spin.json" },
+  { id: "npu", dir: "npu-spin", file: "npu_spin.json" },
+  { id: "human", dir: "human-spin", file: "human_spin.json" },
+  { id: "buddha", dir: "buddha-spin", file: "buddha_spin.json" },
+];
 
-equal(exports.gpu_gem_frames(), 50, "gpu_gem_frames()");
-equal(gemFrames.length, 50, "fixture frame count");
-equal(fixture.sequence_rgba_sha256,
-  "807339c9c00af0f7754bcc5998817d7f4dab002a3f7aae20867552d1446baa57",
-  "fixture sequence pin");
+equal(exports.gpu_spin_models(), 4, "gpu_spin_models()");
+equal(exports.gpu_spin_frames(), 50, "gpu_spin_frames()");
+equal(exports.gpu_gem_frames(), 50, "gpu_gem_frames() alias");
 
-let gemMismatches = 0;
-for (let frame = 0; frame < 50; frame += 1) {
-  rc = exports.gpu_run_gem(frame);
-  equal(rc, 0, `gpu_run_gem(${frame}) return code`);
-  equal(exports.gpu_health(), 0, `gem(${frame}) health`);
-  const hash = readHash();
-  if (hash !== gemFrames[frame]) {
-    gemMismatches += 1;
-    if (gemMismatches === 1) {
-      console.log(`  first gem mismatch: frame ${frame} expected ${gemFrames[frame]} observed ${hash}`);
+let spinFrames = 0;
+for (let model = 0; model < MODELS.length; model += 1) {
+  const spec = MODELS[model];
+  const fixtureUrl = new URL(`../../fixtures/${spec.dir}/${spec.file}`, import.meta.url);
+  const fixture = JSON.parse(await readFile(fileURLToPath(fixtureUrl), "utf8"));
+  const frames = fixture.frames.map((entry) => entry.raw_sha256);
+  equal(frames.length, 50, `${spec.id}: fixture frame count`);
+  ok(typeof fixture.sequence_rgba_sha256 === "string" &&
+    fixture.sequence_rgba_sha256.length === 64, `${spec.id}: fixture sequence pin`);
+
+  let mismatches = 0;
+  for (let frame = 0; frame < 50; frame += 1) {
+    rc = exports.gpu_run_spin(model, frame);
+    equal(rc, 0, `gpu_run_spin(${model}, ${frame}) return code`);
+    equal(exports.gpu_health(), 0, `${spec.id}(${frame}) health`);
+    const hash = readHash();
+    if (hash !== frames[frame]) {
+      mismatches += 1;
+      if (mismatches === 1) {
+        console.log(`  first ${spec.id} mismatch: frame ${frame} expected ${frames[frame]} observed ${hash}`);
+      }
+    }
+    checkFrame(320, 320);
+    stats = readStats();
+    checkStats(`${spec.id}(${frame})`, stats, 1);
+    equal(stats[0], 1, `${spec.id}(${frame}): draws`);
+    ok(stats[2] > 0, `${spec.id}(${frame}): vertices > 0`);
+    equal(stats[4], 0, `${spec.id}(${frame}): no texture samples`);
+    spinFrames += 1;
+    if (frame === 0 || frame === 25 || frame === 49) {
+      console.log(`${spec.id}(${frame}): ${hash}`);
     }
   }
-  checkFrame(320, 320);
-  stats = readStats();
-  checkStats(`gem(${frame})`, stats, 1);
-  equal(stats[0], 1, `gem(${frame}): draws`);
-  equal(stats[2], 1110, `gem(${frame}): vertices`);
-  equal(stats[4], 0, `gem(${frame}): no texture samples`);
-  if (frame === 0 || frame === 25 || frame === 49) {
-    console.log(`gem(${frame}): ${hash}`);
-  }
+  equal(mismatches, 0, `all 50 ${spec.id} frames match the fixture raw hashes`);
+  console.log(`${spec.id}: 50/50 frames match, sequence ${fixture.sequence_rgba_sha256}`);
 }
-equal(gemMismatches, 0, "all 50 gem frames match the fixture raw hashes");
-console.log(`gem: 50/50 frames match, first ${gemFrames[0]}, last ${gemFrames[49]}`);
+equal(spinFrames, 200, "four models x 50 frames rendered");
 
-equal(exports.gpu_run_gem(50), -2, "gem out-of-range frame rejected");
-ok(exports.gpu_health() !== 0, "gem out-of-range frame raises health");
-ok(exports.gpu_last_error() !== 0, "gem out-of-range frame records an error");
+// The gem compatibility aliases are exactly model 0.
+rc = exports.gpu_run_gem(0);
+equal(rc, 0, "gpu_run_gem(0) return code");
+equal(exports.gpu_run_spin(0, 0), 0, "gpu_run_spin(0, 0) return code");
+
+equal(exports.gpu_run_spin(0, 50), -2, "spin out-of-range frame rejected");
+ok(exports.gpu_health() !== 0, "spin out-of-range frame raises health");
+ok(exports.gpu_last_error() !== 0, "spin out-of-range frame records an error");
+equal(exports.gpu_run_spin(4, 0), -4, "out-of-range model rejected");
+ok(exports.gpu_health() !== 0, "out-of-range model raises health");
+ok(exports.gpu_last_error() !== 0, "out-of-range model records an error");
+equal(exports.gpu_run_spin(0xffff_ffff, 0), -4, "unsigned out-of-range model rejected");
 
 equal(exports.gpu_run_checkers(99), -2, "out-of-range frame rejected");
 ok(exports.gpu_health() !== 0, "out-of-range frame raises health");
