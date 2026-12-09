@@ -1,0 +1,414 @@
+{
+  "format": "LGSP",
+  "version": 1,
+  "source": {
+    "name": "Meshy_AI_Hypervisor_the_Digital_Buddha_sitting_20261209_texture.glb",
+    "sha256": "f923f54e29b3d8aa0165f70c9ccdbbf300068c2730379582c79b288ce32891b7",
+    "size_bytes": 165985240,
+    "mesh": {
+      "vertices": 2927068,
+      "triangles": 4747102,
+      "bounds": {
+        "min": [
+          -0.9543039798736572,
+          -0.9503290057182312,
+          -0.45813798904418945
+        ],
+        "max": [
+          0.9698020219802856,
+          0.9498760104179382,
+          0.4644089937210083
+        ]
+      }
+    }
+  },
+  "output": {
+    "bin": "buddha_spin.bin",
+    "sha256": "0626408ff676c6c0682c1ff0337f0f8cb7b044a7df64f0a9d4f04a2da5a729a2",
+    "size_bytes": 103832,
+    "vertices": 5988,
+    "indices": 5988,
+    "triangles": 1996,
+    "bounds": {
+      "min": [
+        -0.9143880605697632,
+        -0.9214910864830017,
+        -0.449710488319397
+      ],
+      "max": [
+        0.9396251440048218,
+        0.9355345368385315,
+        0.45288485288619995
+      ]
+    }
+  },
+  "reduction": {
+    "method": "welded quadric edge-collapse decimation",
+    "details": "exact-coincident vertices merged, then fast_simplification quadric decimation; welding closes 1,088,582 open-edge records so the organic figure, tree canopy and cable/root nest survive as one silhouette",
+    "target_triangles": 2000,
+    "aggressiveness": 5.0,
+    "duplicate_vertices_merged": 557811,
+    "welded_vertices": 2369257,
+    "output_triangles": 1996,
+    "tools": {
+      "python": "3.12.15",
+      "numpy": "2.5.5",
+      "trimesh": "5.2.2",
+      "scipy": "1.18.1",
+      "pillow": "13.0.0",
+      "fast_simplification": "0.2.0"
+    }
+  },
+  "color_bake": {
+    "base_color_texture": {
+      "embedded_jpeg": "2048x2048"
+    },
+    "source_sample": "bilinear base-colour sample at source-triangle UV centroid",
+    "face_assignment": "nearest source-triangle centroid in 3D",
+    "shading": "linear-light Lambert: c_linear * (ambient + diffuse * max(0, n\u00b7L)), then sRGB encode and quantise",
+    "light_direction": [
+      -0.33258003670190595,
+      0.617648639589254,
+      0.7126715072183699
+    ],
+    "ambient": 0.82,
+    "diffuse": 0.38,
+    "gamma": 2.2,
+    "palette_size": 48
+  },
+  "palette": [
+    [
+      25,
+      24,
+      29,
+      255
+    ],
+    [
+      55,
+      51,
+      84,
+      255
+    ],
+    [
+      61,
+      77,
+      118,
+      255
+    ],
+    [
+      65,
+      95,
+      115,
+      255
+    ],
+    [
+      74,
+      110,
+      131,
+      255
+    ],
+    [
+      90,
+      82,
+      155,
+      255
+    ],
+    [
+      94,
+      80,
+      114,
+      255
+    ],
+    [
+      94,
+      93,
+      146,
+      255
+    ],
+    [
+      98,
+      111,
+      156,
+      255
+    ],
+    [
+      103,
+      125,
+      164,
+      255
+    ],
+    [
+      104,
+      96,
+      136,
+      255
+    ],
+    [
+      104,
+      97,
+      162,
+      255
+    ],
+    [
+      112,
+      107,
+      149,
+      255
+    ],
+    [
+      112,
+      107,
+      172,
+      255
+    ],
+    [
+      112,
+      113,
+      177,
+      255
+    ],
+    [
+      117,
+      96,
+      127,
+      255
+    ],
+    [
+      119,
+      139,
+      180,
+      255
+    ],
+    [
+      121,
+      108,
+      130,
+      255
+    ],
+    [
+      121,
+      110,
+      172,
+      255
+    ],
+    [
+      124,
+      117,
+      177,
+      255
+    ],
+    [
+      126,
+      116,
+      133,
+      255
+    ],
+    [
+      127,
+      126,
+      174,
+      255
+    ],
+    [
+      133,
+      98,
+      87,
+      255
+    ],
+    [
+      137,
+      129,
+      177,
+      255
+    ],
+    [
+      137,
+      150,
+      196,
+      255
+    ],
+    [
+      140,
+      139,
+      180,
+      255
+    ],
+    [
+      142,
+      126,
+      133,
+      255
+    ],
+    [
+      143,
+      116,
+      115,
+      255
+    ],
+    [
+      144,
+      107,
+      95,
+      255
+    ],
+    [
+      149,
+      165,
+      211,
+      255
+    ],
+    [
+      153,
+      115,
+      105,
+      255
+    ],
+    [
+      153,
+      141,
+      176,
+      255
+    ],
+    [
+      157,
+      129,
+      131,
+      255
+    ],
+    [
+      159,
+      138,
+      144,
+      255
+    ],
+    [
+      161,
+      117,
+      104,
+      255
+    ],
+    [
+      161,
+      123,
+      112,
+      255
+    ],
+    [
+      161,
+      152,
+      194,
+      255
+    ],
+    [
+      167,
+      130,
+      123,
+      255
+    ],
+    [
+      173,
+      127,
+      113,
+      255
+    ],
+    [
+      175,
+      138,
+      131,
+      255
+    ],
+    [
+      178,
+      133,
+      121,
+      255
+    ],
+    [
+      179,
+      151,
+      152,
+      255
+    ],
+    [
+      184,
+      140,
+      126,
+      255
+    ],
+    [
+      184,
+      177,
+      204,
+      255
+    ],
+    [
+      191,
+      142,
+      127,
+      255
+    ],
+    [
+      195,
+      164,
+      166,
+      255
+    ],
+    [
+      198,
+      151,
+      138,
+      255
+    ],
+    [
+      205,
+      200,
+      222,
+      255
+    ]
+  ],
+  "frame": {
+    "width": 320,
+    "height": 320,
+    "background": [
+      8,
+      10,
+      18,
+      255
+    ]
+  },
+  "camera": {
+    "projection": "orthographic",
+    "position": [
+      2.445369,
+      1.039558,
+      4.235503
+    ],
+    "target": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "up": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "ortho_height": 2.35,
+    "yaw_deg": 30.0,
+    "pitch_deg": 12.0,
+    "distance": 5.0,
+    "convention": "right-handed look-at; +X right, +Y up, +Z toward viewer at yaw=0"
+  },
+  "animation": {
+    "frames": 50,
+    "fps": 10,
+    "duration_seconds": 5.0,
+    "spin_axis": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "angle_formula": "theta_i = 2*pi*i/50, i=0..49",
+    "rotation": "right-handed rotation about +Y before the camera view"
+  }
+}
