@@ -318,7 +318,7 @@
     padding-top: 6pt;
     border-top: 0.7pt solid var(--hair);
   }
-  .p3-sheet { width: 2.6in; flex: none; }
+  .p3-sheet { width: 2.15in; flex: none; }
   .p3-secondary { width: 4.3in; }
   .p3-secondary h2 { margin-top: 0; }
   .p3-secondary h2:not(:first-child) { margin-top: 9pt; }
@@ -563,28 +563,33 @@
     <div class="kicker">3D Workloads + tests</div>
   </div>
 
-  <h1>3D Workloads + tests<span class="sub">Four deterministic 50-frame spins lead Tests; Reference and Checkers remain the baseline checks.</span></h1>
+  <h1>3D Workloads + tests<span class="sub">Four deterministic 50-frame spins with transparent alpha lead Tests; Reference and Checkers remain the baseline checks.</span></h1>
 
   <div class="cols p3-top">
     <figure class="figure p3-lead">
       <img src="screenshots/crop-model-spin.png" alt="3D Workloads card with Human-in-the-Loop selected, a live GPU frame, Play and Verify 50 controls, a frame scrubber, Golden PNG toggle and 50/50 PASS.">
       <figcaption>3D Workloads leads Tests. Human-in-the-Loop is selected,
-      frame 10 of 49 is on screen, and Verify 50 reports
-      <b>50/50 frames match</b>.</figcaption>
+      frame 10 of 49 is on screen over the viewer checkerboard, and Verify 50
+      reports <b>50/50 frames match</b>.</figcaption>
     </figure>
 
     <div class="col p3-copy">
       <h2>One card, four golden loops</h2>
       <p>Each model is a compact, decimated mesh with baked face colours. The
       card renders the 320×320 frame live on the wasm GPU; it never replays the
-      golden PNGs.</p>
+      golden PNGs. Spins render on a <b>transparent
+      <span class="mono">(0,0,0,0)</span> background</b>: model pixels are alpha
+      255, background pixels alpha 0, so a frame composites over any page. The
+      checkerboard behind the canvas and in the contact sheet is a viewer aid,
+      not part of the render.</p>
       <ul class="tight">
         <li><b>Model selector</b> — Lodolite gem, NPU board,
         Human-in-the-Loop or Digital Buddha. Switching resets the loop to
         frame 0 and loads that model’s fixture.</li>
         <li><b>Play / Pause</b> — loops the 50 frames at 10 fps in the card.</li>
         <li><b>Verify 50</b> — renders the full loop and compares every raw-RGBA
-        SHA-256 with the selected fixture; the badge turns green only on 50/50.</li>
+        SHA-256 with the selected fixture; the badge turns green only on 50/50,
+        and alpha is part of the hashed bytes.</li>
         <li><b>Scrubber</b> — moves through frames 0–49 without changing the
         verification result.</li>
         <li><b>Golden PNG</b> — shows the pinned frame beside the live GPU
@@ -599,15 +604,17 @@
           observed <span class="ok">✓ 50/50 frames match</span></div>
         <div class="row"><b>Golden frame</b> · 320×320 · 10 fps ·
           one full revolution in 5 s</div>
+        <div class="row"><b>Alpha</b> · background <span class="mono">(0,0,0,0)</span> ·
+          model 255 · checkerboard = viewer aid</div>
       </div>
     </div>
   </div>
 
   <div class="p3-bottom">
     <figure class="figure p3-sheet">
-      <img src="screenshots/crop-model-contact-sheet.png" alt="2 by 2 contact sheet of the four golden frame sets: Lodolite gem, NPU board, Human-in-the-Loop and Digital Buddha.">
-      <figcaption>Golden frame 0 for all four models: gem, NPU board,
-      Human, Buddha. Each set is 50 frames at 320×320.</figcaption>
+      <img src="screenshots/crop-model-contact-sheet.png" alt="2 by 2 contact sheet of the four RGBA golden frame sets — Lodolite gem, NPU board, Human-in-the-Loop and Digital Buddha — composited over a light checkerboard matte.">
+      <figcaption>Frame 0 of each 50-frame set, composited over a viewer
+      checkerboard. The matte is not part of the render.</figcaption>
     </figure>
 
     <div class="col p3-secondary">

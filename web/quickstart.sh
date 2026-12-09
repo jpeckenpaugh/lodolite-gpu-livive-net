@@ -8,6 +8,10 @@
 # current build facts from web/manifest.json, renders web/quickstart.pdf, and
 # verifies that the result is exactly four Letter pages.
 #
+# The golden frames carry a transparent (0,0,0,0) background, so the contact
+# sheet keeps their RGBA data and composites each frame over a light checkerboard
+# matte. The checker is a viewer aid for print; it is not part of the render.
+#
 # Requirements (macOS): Google Chrome, Python 3 with Pillow, poppler
 # (pdfinfo/pdftotext), and Node 22+ (built-in WebSocket for the Chrome
 # DevTools Protocol waits used by the live captures).
@@ -302,6 +306,11 @@ crop("model-spin-desktop.png", "crop-model-spin.png", (462, 178, 878, 815))
 crop("model-spin-mobile.png", "crop-flight-bar.png", (0, 2452, 390, 2500))
 
 # Four-model 2x2 golden contact sheet, labelled in the image.
+#
+# The frames are RGBA with a transparent (0,0,0,0) background. Keep the alpha
+# channel and composite each frame over a light checkerboard matte so print
+# readers can see that the background is transparent, not black. The checker is
+# a viewer aid only; no alpha is dropped without being reported.
 tile = 320
 label_h = 34
 gap = 12
@@ -310,8 +319,28 @@ cell_w = tile
 cell_h = tile + label_h
 sheet_w = margin * 2 + cell_w * 2 + gap
 sheet_h = margin * 2 + cell_h * 2 + gap
-sheet = Image.new("RGB", (sheet_w, sheet_h), (8, 10, 18))
+matte_light = (255, 255, 255)
+matte_shade = (226, 226, 232)
+matte_step = 8  # 8 px squares = 16 px checker period, like the web preview
+sheet_bg = (244, 244, 247)
+label_ink = (28, 28, 30)
+sheet = Image.new("RGB", (sheet_w, sheet_h), sheet_bg)
 draw = ImageDraw.Draw(sheet)
+
+
+def checkerboard(size):
+    """RGB checkerboard matte used behind each transparent frame."""
+    board = Image.new("RGB", size, matte_light)
+    board_draw = ImageDraw.Draw(board)
+    for y in range(0, size[1], matte_step):
+        for x in range(0, size[0], matte_step):
+            if ((x // matte_step) + (y // matte_step)) % 2:
+                board_draw.rectangle(
+                    [x, y, x + matte_step - 1, y + matte_step - 1],
+                    fill=matte_shade,
+                )
+    return board
+
 font_paths = [
     "/System/Library/Fonts/Helvetica.ttc",
     "/System/Library/Fonts/Supplemental/Arial.ttf",
@@ -330,18 +359,28 @@ if font is None:
 
 for index, model in enumerate(models[:4]):
     frame = root / model["framesDir"] / "00.png"
-    im = Image.open(frame).convert("RGB")
+    im = Image.open(frame)
+    if "A" not in im.getbands():
+        raise SystemExit(f"{frame}: expected an alpha channel; refusing to drop it")
+    im = im.convert("RGBA")
     if im.size != (tile, tile):
         im = im.resize((tile, tile), Image.Resampling.LANCZOS)
+    alpha = im.getchannel("A")
+    transparent = sum(1 for value in alpha.getdata() if value == 0)
+    if transparent == 0:
+        raise SystemExit(f"{frame}: fully opaque; transparency would be lost")
+    cell = checkerboard((tile, tile)).convert("RGBA")
+    cell.alpha_composite(im)
     col = index % 2
     row = index // 2
     x = margin + col * (cell_w + gap)
     y = margin + row * (cell_h + gap)
-    sheet.paste(im, (x, y))
+    sheet.paste(cell.convert("RGB"), (x, y))
     label = model["label"]
     bbox = draw.textbbox((0, 0), label, font=font)
     tw = bbox[2] - bbox[0]
-    draw.text((x + (tile - tw) / 2, y + tile + 5), label, fill=(236, 238, 245), font=font)
+    draw.text((x + (tile - tw) / 2, y + tile + 5), label, fill=label_ink, font=font)
+    print(f"  {model['id']}: {transparent} transparent px of {tile * tile} composited over checkerboard")
 
 sheet.save(shots / "crop-model-contact-sheet.png")
 print(f"  crop-model-contact-sheet.png {sheet.width}x{sheet.height}")
@@ -405,6 +444,7 @@ text=$(pdftotext "$PDF" - 2>/dev/null || true)
 flat=$(printf '%s' "$text" | tr '\n' ' ' | tr -s ' ' | tr '[:upper:]' '[:lower:]')
 for needle in "lodolite gpu" "boot and device" "3d workloads" \
   "human-in-the-loop" "digital buddha" "50/50" "$build_id" \
+  "transparent" "alpha" "checkerboard" \
   "configure, verify, explore" "js hypervisor" "wasm"; do
   printf '%s' "$flat" | grep -q "$needle" || fail "PDF text is missing: $needle"
 done
