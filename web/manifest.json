@@ -1,6 +1,6 @@
 {
   "schema": "lodolite.gpu.harness/1",
-  "ui": { "minVersion": "1.0.0" },
+  "ui": { "minVersion": "0.1.0" },
   "build": {
     "id": "wasm-20261209-014941",
     "renderer": "cad3580",

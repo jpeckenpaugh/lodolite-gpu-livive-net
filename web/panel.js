@@ -20,7 +20,7 @@
   const MANIFEST_URL = 'web/manifest.json';
   const WASM_URL = 'web/lodolite_gpu_web.wasm';
   const MANIFEST_SCHEMA = 'lodolite.gpu.harness/1';
-  const UI_VERSION = '1.0.0';
+  const UI_VERSION = '0.1.0';
   const FALLBACK_REFERENCE = '0x09bf7db223e17525';
   const FRAME_BUDGET_MS = 1000 / 60;
 

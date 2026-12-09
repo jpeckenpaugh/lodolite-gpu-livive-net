@@ -73,7 +73,7 @@ to boot if the schema or ABI does not match.
 ```json
 {
   "schema": "lodolite.gpu.harness/1",
-  "ui": { "minVersion": "1.0.0" },
+  "ui": { "minVersion": "0.1.0" },
   "build": {
     "id": "wasm-<date>",
     "renderer": "cad3580",
