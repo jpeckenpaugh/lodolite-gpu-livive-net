@@ -259,25 +259,12 @@ The admission gate is quoted from `docs/gles-profile.md:220` ([profile](gles-pro
    and a declared test with its flag `false` refuses boot with
    `CAPABILITY_MISMATCH`.
 
-## Discrepancies found between docs and code
+## Documentation drift review
 
-- `docs/gles-profile.md:40-52` omits `src/glsl/` and the later test files; its
-  test list stops at `m0.rs`/`checkers.rs`, while the crate now also has `m1.rs`,
-  `m1b.rs`, `m2.rs`, `m3.rs`, `glsl.rs`, `spin_smoke.rs` and `gem_spin.rs`.
-- The profile’s M0 tier says “FBO + MRT” (`docs/gles-profile.md:29`) without the
-  crate’s documented limit that every attachment receives the same shaded colour
-  (`poc/gles/src/lib.rs:16-17`).
-- The profile’s non-goals (`docs/gles-profile.md:16-23`) do not mention indexed
-  draws or non-triangle primitive modes, but the crate documents them as out of
-  scope for M0 (`poc/gles/src/lib.rs:11-12`).
-- M3 acceptance (`docs/gles-profile.md:190-197`) requires bad-enum and
-  incomplete-framebuffer diagnostics. `tests/m3.rs` now covers the reachable
-  unsupported-format path and the incomplete-FBO path; the exact
-  `UnsupportedMode` path is not constructible because `Mode` has one variant.
-- `docs/gles-profile.md:32` says M2 includes “SSBO read/write, image store,
-  barriers”; the implementation is two built-in workloads with a no-op public
-  `barrier` (`poc/gles/src/compute.rs:470`), which is consistent with the
-  recorded caveats but narrower than the tier wording suggests.
-- `docs/README.md` describes the live web panel but does not record that its
-  manifest capability flags are enforced at boot; this document records the
-  contract under [Web exposure](#web-exposure).
+The 2026-12-09 review found six prose/code mismatches: the stale crate layout, the
+unqualified “FBO + MRT” claim, missing indexed-draw and non-triangle non-goals,
+the over-broad M3 “bad-enum” wording, the over-broad M2 SSBO/image/barrier
+wording, and the absent capability-enforcement note in the docs index. All six
+were corrected in `56b3bf1` and `a7aed4c`; matrix row statuses did not change.
+The `UnsupportedMode` debug path remains untestable through the public API, as
+recorded in the Debug output row above.
