@@ -179,6 +179,13 @@ jobs:
           # Capability contract: web/panel.js treats these flags as boot gates,
           # not decorative metadata. Keep this list and the handler map in sync
           # with KNOWN_CAPABILITIES / CAPABILITY_HANDLERS in web/panel.js.
+          check(
+              re.search(
+                  r"test\.kind\s*===\s*'snapshot'\s*\?\s*'snapshot'",
+                  panel,
+              ) is not None,
+              "panel maps kind snapshot to the snapshot capability",
+          )
           known_capabilities = [
               "reference", "checkers", "gemSpin", "modelSpin",
               "compute", "glsl", "snapshot",
@@ -267,7 +274,7 @@ jobs:
           print(f"\nPASS: manifest/panel consistency")
           PY
 
-      - name: Run wasm smoke (200 frames, 5,891 assertions)
+      - name: Run wasm smoke (200 frames, 5,905 assertions)
         run: node web/wasm/smoke.mjs
 
       - name: Check Quickstart PDF page count

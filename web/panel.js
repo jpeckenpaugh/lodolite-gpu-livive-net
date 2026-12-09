@@ -356,7 +356,9 @@
     if (!test) return null;
     const direct = CAPABILITY_FOR_TEST[test.id];
     if (direct) return direct;
-    return test.kind === 'spin' ? 'modelSpin' : null;
+    return test.kind === 'spin' ? 'modelSpin'
+      : test.kind === 'snapshot' ? 'snapshot'
+        : null;
   }
 
   function validateCapabilities(manifest, instance) {
