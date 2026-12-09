@@ -81,6 +81,7 @@
     instruments: true,
     demo: DEMO_ALIASES[demoParam] || null,
     model: initialModel,
+    workload: DEMO_ALIASES[demoParam] || 'model-spin',
     panel: (['device', 'tests', 'quickstart', 'about'].indexOf(panelParam) >= 0) ? panelParam : null,
     bootChecks: []
   };
@@ -510,7 +511,7 @@
     }
     state.lastRun = {
       id: 'reference',
-      label: 'Reference frame',
+      label: 'Reference frame · boot check',
       pass: true,
       hostMs: result.hostMs,
       hashes: [result.hash],
@@ -539,10 +540,94 @@
       heading.setAttribute('tabindex', '-1');
       heading.focus({ preventScroll: true });
     }
-    if (window.matchMedia('(max-width: 960px)').matches) {
+    if (window.matchMedia('(max-width: 1023px)').matches) {
       window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
     }
     if (target === 'quickstart' && state.ready) checkQuickstart();
+  }
+
+  function workloadSub(test) {
+    if (!test) return '';
+    if (test.kind === 'spin') {
+      const models = Array.isArray(test.models) ? test.models.length : 1;
+      return models + ' model' + (models === 1 ? '' : 's') + ' · ' + (test.frames || 50) + ' frames';
+    }
+    const frames = test.id === 'checkers' ? '3 frames' : '1 frame';
+    return (test.width || '—') + ' × ' + (test.height || '—') + ' · ' + frames;
+  }
+
+  function buildWorkloadTabs(tests) {
+    const host = $('#workloadTabs');
+    if (!host) return;
+    host.textContent = '';
+    tests.forEach((test) => {
+      if (!test || !test.id) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'workload-tab';
+      btn.id = 'workload-tab-' + test.id;
+      btn.dataset.workload = test.id;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-controls', 'test-card-' + test.id);
+      btn.setAttribute('aria-selected', String(test.id === state.workload));
+      btn.tabIndex = test.id === state.workload ? 0 : -1;
+      const tabLabel = test.id === 'reference' ? 'Reference'
+        : test.id === 'checkers' ? 'Checkers'
+          : (test.label || test.id);
+      btn.innerHTML = '<span class="wt-title">' + escapeHtml(tabLabel) + '</span>' +
+        '<span class="wt-sub">' + escapeHtml(workloadSub(test)) + '</span>';
+      btn.addEventListener('click', () => selectWorkload(test.id));
+      host.appendChild(btn);
+    });
+    host.addEventListener('keydown', (event) => {
+      const tabs = $$('.workload-tab', host);
+      const current = tabs.indexOf(document.activeElement);
+      if (current < 0) return;
+      let next = -1;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      const target = tabs[next];
+      selectWorkload(target.dataset.workload);
+      target.focus();
+    });
+  }
+
+  function selectWorkload(name, opts) {
+    const tests = (state.manifest && state.manifest.tests) || [];
+    const known = tests.some((test) => test && test.id === name);
+    const target = known ? name : (tests[0] && tests[0].id) || 'model-spin';
+    if (target !== 'model-spin') stopAllSpins();
+    state.workload = target;
+    $$('.workload-tab').forEach((tab) => {
+      const active = tab.dataset.workload === target;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+    });
+    Object.keys(state.cards).forEach((id) => {
+      const card = state.cards[id];
+      if (!card || !card.el) return;
+      card.el.hidden = id !== target;
+    });
+    const chosen = state.tests[target];
+    const hint = $('#workloadHint');
+    if (hint) {
+      hint.textContent = chosen && chosen.description
+        ? chosen.description
+        : 'Three ways to exercise the GPU.';
+    }
+    if (opts && opts.focusPanel) {
+      const card = state.cards[target];
+      const heading = card && $('h3', card.el);
+      if (heading) {
+        heading.setAttribute('tabindex', '-1');
+        heading.focus({ preventScroll: true });
+      }
+    }
+    syncInstrumentCurrency();
   }
 
   function refreshHealth() {
@@ -582,6 +667,11 @@
     shaEl.title = state.wasmSha || shaText;
     $('#devLimits').textContent = limits.maxWidth
       ? limits.maxWidth + ' × ' + limits.maxHeight : '—';
+    const bootEl = $('#devBoot');
+    if (bootEl) {
+      const passed = state.bootChecks.filter((check) => check.status === 'pass').length;
+      bootEl.textContent = passed + '/4 passed · reference pinned';
+    }
 
     refreshHealth();
 
@@ -661,12 +751,15 @@
     const card = document.createElement('article');
     card.className = 'card test-card spin-card';
     card.dataset.test = test.id;
-    card.setAttribute('aria-labelledby', 'test-title-' + test.id);
+    card.id = 'test-card-' + test.id;
+    card.setAttribute('role', 'tabpanel');
+    card.setAttribute('aria-labelledby', 'workload-tab-' + test.id);
+    card.setAttribute('aria-label', test.label || test.id);
     card.innerHTML =
       '<header class="test-head">' +
         '<div><h3 id="test-title-' + escapeHtml(test.id) + '">' + escapeHtml(test.label || test.id) + '</h3>' +
         '<p class="sub">' + escapeHtml(test.width + ' × ' + test.height) + ' · ' +
-          escapeHtml(frames + ' frames · 10 fps') + ' · RGBA α · SHA-256</p></div>' +
+          escapeHtml(frames + ' frames · 10 fps') + ' · SHA-256</p></div>' +
         '<span class="badge" data-badge>Not run</span>' +
       '</header>' +
       picker +
@@ -697,16 +790,28 @@
           '<input type="checkbox" data-golden-toggle> Golden PNG' +
         '</label>' +
       '</div>' +
-      '<p class="spin-status"><span data-spin-status role="status" aria-live="polite">Not run</span>' +
-        '<span class="meta" data-meta></span></p>' +
+      '<div class="verdict is-idle" data-verdict>' +
+        '<span class="verdict-mark" aria-hidden="true"></span>' +
+        '<div class="verdict-copy">' +
+          '<strong data-verdict-title data-spin-status>Ready to verify</strong>' +
+          '<span data-verdict-detail>Play the loop or verify all ' + frames +
+            ' frames against the golden sequence.</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="evidence-bar">' +
+        '<button class="evidence-btn" type="button" data-evidence-toggle ' +
+          'aria-expanded="false" aria-controls="evidence-' + escapeHtml(test.id) + '">View evidence</button>' +
+        '<span class="meta" data-meta></span>' +
+      '</div>' +
       '<dl class="test-facts">' +
         '<div><dt>Expected</dt><dd data-expected class="spin-expected">' +
           escapeHtml(initial.expectedSequence || '—') + '</dd></div>' +
         '<div><dt>Observed</dt><dd data-observed>—</dd></div>' +
-        '<div><dt>Host time</dt><dd data-ms>—</dd></div>' +
+        '<div><dt>Host wall time <span class="dt-sub">whole run</span></dt><dd data-ms>—</dd></div>' +
       '</dl>' +
       '<dl class="counters" data-counters></dl>' +
-      '<details class="detail"><summary>Detail</summary>' +
+      '<details class="detail" data-evidence id="evidence-' + escapeHtml(test.id) + '">' +
+        '<summary>Evidence &amp; provenance</summary>' +
         '<div class="detail-body" data-detail>No run yet.</div></details>';
 
     const scaled = $('[data-scaled]', card);
@@ -766,6 +871,11 @@
       observed: $('[data-observed]', card),
       ms: $('[data-ms]', card),
       detail: $('[data-detail]', card),
+      verdict: $('[data-verdict]', card),
+      verdictTitle: $('[data-verdict-title]', card),
+      verdictDetail: $('[data-verdict-detail]', card),
+      evidence: $('[data-evidence]', card),
+      evidenceBtn: $('[data-evidence-toggle]', card),
       counters: {
         draws: $('[data-c="draws"]', card),
         instances: $('[data-c="instances"]', card),
@@ -774,6 +884,7 @@
         cycles: $('[data-c="cycles"]', card)
       }
     };
+    wireEvidence(state.cards[test.id], test.id);
 
     runBtn.addEventListener('click', () => runTest(test.id));
     playBtn.addEventListener('click', () => toggleSpinPlayback(test.id));
@@ -821,8 +932,9 @@
     const tests = ((state.manifest && state.manifest.tests) || [])
       .slice()
       .sort((a, b) => (b.kind === 'spin' ? 1 : 0) - (a.kind === 'spin' ? 1 : 0));
+    tests.forEach((test) => { if (test && test.id) state.tests[test.id] = test; });
+    buildWorkloadTabs(tests);
     tests.forEach((test) => {
-      state.tests[test.id] = test;
       if (test.kind === 'spin') {
         buildSpinCard(test);
         return;
@@ -834,7 +946,10 @@
       const card = document.createElement('article');
       card.className = 'card test-card';
       card.dataset.test = test.id;
-      card.setAttribute('aria-labelledby', 'test-title-' + test.id);
+      card.id = 'test-card-' + test.id;
+      card.setAttribute('role', 'tabpanel');
+      card.setAttribute('aria-labelledby', 'workload-tab-' + test.id);
+      card.setAttribute('aria-label', test.label || test.id);
       card.innerHTML =
         '<header class="test-head">' +
           '<div><h3 id="test-title-' + escapeHtml(test.id) + '">' + escapeHtml(test.label || test.id) + '</h3>' +
@@ -847,21 +962,40 @@
             'aria-label="' + escapeHtml((test.label || test.id) + ' preview') + '"></canvas>' +
         '</div></div>' +
         (test.id === 'checkers'
-          ? '<p class="preview-cap">Board crop · full ' + test.width + ' × ' + test.height +
-            ' frame hashed</p>'
-          : '') +
+          ? '<p class="preview-cap"><strong>Preview:</strong> a 128 × 128 board crop of frame 2. ' +
+            '<strong>Verification:</strong> three full ' + test.width + ' × ' + test.height +
+            ' frames are hashed.</p>'
+          : '<p class="preview-cap">Single ' + test.width + ' × ' + test.height +
+            ' frame · ' + escapeHtml(String(test.hash || 'hash').toUpperCase()) + ' hash.</p>') +
         '<div class="test-actions">' +
           '<button class="btn primary compact" type="button" data-run>Run test</button>' +
           '<span class="meta" data-meta>Not run</span>' +
+        '</div>' +
+        '<div class="verdict is-idle" data-verdict>' +
+          '<span class="verdict-mark" aria-hidden="true"></span>' +
+          '<div class="verdict-copy">' +
+            '<strong data-verdict-title>Ready to run</strong>' +
+            '<span data-verdict-detail>' +
+              (test.id === 'checkers'
+                ? 'Three full ' + test.width + ' × ' + test.height + ' frames are hashed; the preview is cropped.'
+                : 'One ' + test.width + ' × ' + test.height + ' frame is rendered and hashed.') +
+            '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="evidence-bar">' +
+          '<button class="evidence-btn" type="button" data-evidence-toggle ' +
+            'aria-expanded="false" aria-controls="evidence-' + escapeHtml(test.id) + '">View evidence</button>' +
         '</div>' +
         '<dl class="test-facts">' +
           '<div><dt>Expected</dt><dd data-expected class="' +
             (expected.length > 1 ? 'hash-list' : '') + '"></dd></div>' +
           '<div><dt>Observed</dt><dd data-observed>—</dd></div>' +
-          '<div><dt>Host time</dt><dd data-ms>—</dd></div>' +
+          '<div><dt>Host wall time <span class="dt-sub">' +
+            (test.id === 'checkers' ? '3 frames' : '1 frame') + '</span></dt><dd data-ms>—</dd></div>' +
         '</dl>' +
         '<dl class="counters" data-counters></dl>' +
-        '<details class="detail"><summary>Detail</summary>' +
+        '<details class="detail" data-evidence id="evidence-' + escapeHtml(test.id) + '">' +
+          '<summary>Evidence &amp; provenance</summary>' +
           '<div class="detail-body" data-detail>No run yet.</div></details>';
 
       const expectedEl = $('[data-expected]', card);
@@ -905,6 +1039,11 @@
         observed: $('[data-observed]', card),
         ms: $('[data-ms]', card),
         detail: $('[data-detail]', card),
+        verdict: $('[data-verdict]', card),
+        verdictTitle: $('[data-verdict-title]', card),
+        verdictDetail: $('[data-verdict-detail]', card),
+        evidence: $('[data-evidence]', card),
+        evidenceBtn: $('[data-evidence-toggle]', card),
         counters: {
           draws: $('[data-c="draws"]', card),
           instances: $('[data-c="instances"]', card),
@@ -913,7 +1052,9 @@
           cycles: $('[data-c="cycles"]', card)
         }
       };
+      wireEvidence(state.cards[test.id], test.id);
     });
+    selectWorkload(state.workload);
   }
 
   /* ── 3D workload playback and verification ──────────────────────────── */
@@ -927,10 +1068,59 @@
     return card.spin.models[card.spin.modelIndex] || card.spin.models[0];
   }
 
-  function spinSay(card, text, kind) {
+  function syncEvidenceButton(card) {
+    if (!card || !card.evidenceBtn) return;
+    const open = !!(card.evidence && card.evidence.open);
+    card.evidenceBtn.textContent = open ? 'Hide evidence' : (card.evidenceLabel || 'View evidence');
+    card.evidenceBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  function setEvidenceLabel(card, label) {
+    if (!card) return;
+    card.evidenceLabel = label || 'View evidence';
+    syncEvidenceButton(card);
+  }
+
+  function wireEvidence(card, id) {
+    if (!card || !card.evidence || !card.evidenceBtn) return;
+    card.evidenceBtn.addEventListener('click', () => {
+      if (card.evidence.open) {
+        card.evidence.open = false;
+        card.evidenceBtn.focus({ preventScroll: true });
+      } else {
+        card.evidence.open = true;
+        const summary = $('summary', card.evidence);
+        if (summary) summary.focus({ preventScroll: true });
+      }
+      syncEvidenceButton(card);
+    });
+    card.evidence.addEventListener('toggle', () => syncEvidenceButton(card));
+    card.evidence.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !card.evidence.open) return;
+      event.preventDefault();
+      card.evidence.open = false;
+      const summary = $('summary', card.evidence);
+      if (summary) summary.focus({ preventScroll: false });
+      else card.evidenceBtn.focus({ preventScroll: false });
+      syncEvidenceButton(card);
+    });
+    syncEvidenceButton(card);
+  }
+
+  function setVerdict(card, kind, title, detail) {
+    if (!card || !card.verdict) return;
+    card.verdict.className = 'verdict is-' + (kind || 'idle');
+    if (card.verdictTitle) card.verdictTitle.textContent = title || '';
+    if (card.verdictDetail) card.verdictDetail.textContent = detail || '';
+  }
+
+  function spinSay(card, text, kind, detail) {
+    const verdictKind = kind === 'ok' ? 'pass'
+      : kind === 'bad' ? 'fail'
+        : (/^(Verifying|Running)/.test(text) ? 'running' : 'idle');
+    setVerdict(card, verdictKind, text, detail);
     const el = card.spin && card.spin.status;
     if (!el) return;
-    el.textContent = text;
     el.classList.toggle('is-ok', kind === 'ok');
     el.classList.toggle('is-bad', kind === 'bad');
   }
@@ -961,10 +1151,27 @@
     card.observed.textContent = '—';
     card.ms.textContent = '—';
     card.detail.textContent = 'No run yet.';
+    if (card.evidence) card.evidence.open = false;
+    setEvidenceLabel(card, 'View evidence');
     Object.keys(card.counters).forEach((key) => {
       if (card.counters[key]) card.counters[key].textContent = '—';
     });
-    spinSay(card, 'Not run');
+    setVerdict(card, 'idle', 'Ready to verify',
+      'Play the loop or verify all ' + card.spin.frames +
+      ' frames against the golden sequence.');
+  }
+
+  function resetCardRunState(card, id) {
+    card.meta.textContent = 'Running…';
+    card.observed.classList.remove('hash-list');
+    card.observed.textContent = '—';
+    card.ms.textContent = '—';
+    card.detail.textContent = 'Run in progress. Evidence is replaced when this run completes.';
+    if (card.evidence) card.evidence.open = false;
+    Object.keys(card.counters).forEach((key) => {
+      if (card.counters[key]) card.counters[key].textContent = '—';
+    });
+    setEvidenceLabel(card, 'View evidence');
   }
 
   function selectSpinModel(id, modelId) {
@@ -990,9 +1197,13 @@
     if (spin.modelName) spin.modelName.textContent = model.label;
     if (card.expected) card.expected.textContent = model.expectedSequence || '—';
     resetSpinRunState(card);
+    setVerdict(card, 'idle', 'Ready to verify',
+      'Selected ' + model.label + '. Play the loop or verify all ' + spin.frames +
+      ' frames against its golden sequence.');
     setSpinParity('Not run', model.label, 'is-idle');
     updateSpinFrameLabel(card, 0);
     updateGoldenFrame(id, 0);
+    syncInstrumentCurrency();
     loadSpinFixture(card, index);
 
     // Reset the canvas to the new model's frame 0 and pause playback.
@@ -1053,7 +1264,8 @@
         renderSpinFrame(id, frame);
       } catch (err) {
         stopSpinPlayback(id);
-        spinSay(card, 'Frame ' + frame + ' error ' + ((err && err.code) || 'RUN_FAILED'), 'bad');
+        spinSay(card, 'Frame ' + frame + ' error ' + ((err && err.code) || 'RUN_FAILED'), 'bad',
+          'Playback stopped. The device could not render this frame.');
         return;
       }
       card.spin.frame = (frame + 1) % card.spin.frames;
@@ -1098,13 +1310,19 @@
         const expected = String(model.expectedSequence || '').toLowerCase();
         const pin = String(json.sequence_rgba_sha256 || '').toLowerCase();
         if (expected && pin && expected !== pin) {
-          spinSay(card, 'Fixture sequence mismatch', 'bad');
+          setBadge(card, 'fail', '✗ ERROR');
+          spinSay(card, 'Fixture sequence mismatch', 'bad',
+            'The golden fixture is not the one pinned by this manifest; verification would be refused.');
+          setEvidenceLabel(card, 'Inspect failure evidence');
         }
       }
       return json;
     }).catch((err) => {
       if (spin.modelIndex === index && spin.fixtureToken === token) {
-        spinSay(card, 'Fixture error ' + ((err && err.code) || 'FIXTURE'), 'bad');
+        setBadge(card, 'fail', '✗ ERROR');
+        spinSay(card, 'Fixture error ' + ((err && err.code) || 'FIXTURE'), 'bad',
+          'The golden fixture is not available; verification cannot establish a match.');
+        setEvidenceLabel(card, 'Inspect failure evidence');
       }
       return null;
     });
@@ -1122,8 +1340,8 @@
 
   async function runSpinVerification(card, id) {
     const model = spinModel(card);
-    const progress = 'Verifying ' + model.label + ' · ';
-    spinSay(card, progress + '0/' + card.spin.frames);
+    spinSay(card, 'Verifying 0/' + card.spin.frames, null,
+      model.label + ' · rendering frames and comparing SHA-256.');
     setSpinParity('Verifying', model.label, 'is-idle');
     const fixture = await fixtureFor(card);
     const ex = state.instance.exports;
@@ -1200,7 +1418,10 @@
         firstFail = { frame: frame, expected: expected[frame], observed: hash };
         break;
       }
-      spinSay(card, progress + (frame + 1) + '/' + total);
+      if (frame % 4 === 3 || frame === total - 1) {
+        spinSay(card, 'Verifying ' + (frame + 1) + '/' + total, null,
+          model.label + ' · rendering frames and comparing SHA-256.');
+      }
       if (frame % 4 === 3) {
         await new Promise((resolve) => window.setTimeout(resolve, 0));
       }
@@ -1224,9 +1445,10 @@
   }
 
   function applySpinResult(card, result) {
+    const model = result.model || spinModel(card);
     setBadge(card, result.pass ? 'pass' : 'fail', result.pass ? '✓ PASS' : '✗ FAIL');
-    card.meta.textContent = result.pass ? 'Verified' : 'Mismatch';
-    card.ms.textContent = result.hostMs.toFixed(1) + ' ms (' + result.total + ' frames)';
+    card.meta.textContent = result.pass ? 'Verified · ' + model.label : 'Mismatch';
+    card.ms.textContent = result.hostMs.toFixed(1) + ' ms · ' + result.total + ' frames';
 
     if (result.frame) {
       try { drawFrame(card.spin.canvas, result.frame, false); } catch (_) { /* keep preview */ }
@@ -1235,16 +1457,21 @@
     card.observed.classList.remove('hash-list');
     card.observed.textContent = '';
     if (result.pass) {
-      spinSay(card, result.total + '/' + result.total + ' frames match', 'ok');
+      setVerdict(card, 'pass', result.total + '/' + result.total + ' frames match',
+        'All ' + result.total + ' ' + card.test.width + ' × ' + card.test.height +
+        ' frames match the golden sequence for ' + model.label + '.');
+      setEvidenceLabel(card, 'View evidence');
       card.observed.textContent = '✓ ' + result.total + '/' + result.total + ' frames match';
     } else {
       const fail = result.firstFail || { frame: '—', expected: '—', observed: '—' };
-      spinSay(card, result.matched + '/' + result.total +
-        ' frames match · first failing frame ' + fail.frame, 'bad');
+      setVerdict(card, 'fail', 'Frame ' + fail.frame + ' does not match',
+        result.matched + '/' + result.total + ' frames matched · ' + model.label +
+        '. Expected and observed hashes are in Evidence.');
+      setEvidenceLabel(card, 'Inspect mismatch evidence');
       card.observed.classList.add('hash-list');
       ['✗ frame ' + fail.frame,
-        'expected ' + truncate(fail.expected, 24),
-        'observed ' + truncate(fail.observed, 24)].forEach((line) => {
+        'expected ' + (fail.expected || '—'),
+        'observed ' + (fail.observed || '—')].forEach((line) => {
         const row = document.createElement('div');
         row.textContent = line;
         card.observed.appendChild(row);
@@ -1253,17 +1480,22 @@
 
     fillCounters(card.counters, result.stats);
 
-    const model = result.model || spinModel(card);
     let detail = '';
     if (card.test.description) detail += '<p>' + escapeHtml(card.test.description) + '</p>';
     detail += '<p>' + escapeHtml(model.label) + ' · raw RGBA SHA-256 per frame, ' +
-      '320×320, 10 fps loop · fixture ' + escapeHtml(model.fixture || '—') + '</p>';
+      card.test.width + '×' + card.test.height + ', 10 fps loop. Transparent alpha; ' +
+      'the checkerboard is a viewer matte, not rendered pixels.</p>';
     if (result.sequence) {
-      detail += '<p>Sequence pin ' + escapeHtml(result.sequence) + '</p>';
+      detail += '<p>Golden sequence pin: ' + escapeHtml(result.sequence) + '</p>';
     }
+    detail += '<p>Fixture: ' + escapeHtml(model.fixture || '—') + '</p>';
+    detail += '<p>Host wall time: ' + result.hostMs.toFixed(1) +
+      ' ms for the complete ' + result.total + '-frame verification (JavaScript ' +
+      'performance.now, this browser). Simulated device cycles: ' +
+      fmtInt(result.stats.cycles) + ' (virtual, not wall time).</p>';
     const sample = result.perFrame.slice(0, 3);
     if (sample.length) {
-      detail += '<p>' + sample.map((f) =>
+      detail += '<p>First frames, host time: ' + sample.map((f) =>
         'frame ' + f.frame + ': ' + f.ms.toFixed(1) + ' ms').join(' · ') + '</p>';
     }
     detail += '<p>Stats parity: ' + (Number(result.stats.parity) >= 0.5 ? '1 (renderer agrees)' : '0') +
@@ -1271,9 +1503,9 @@
       ' · vertices ' + fmtInt(result.stats.vertices) +
       ' · bytes written ' + fmtInt(result.stats.bytesWritten) + '</p>';
     if (result.firstFail) {
-      detail += '<p>First mismatch at frame ' + escapeHtml(String(result.firstFail.frame)) +
-        ' · expected ' + escapeHtml(result.firstFail.expected) +
-        ' · observed ' + escapeHtml(result.firstFail.observed) + '</p>';
+      detail += '<p><strong>First mismatch at frame ' + escapeHtml(String(result.firstFail.frame)) +
+        '</strong></p><p>Expected: ' + escapeHtml(result.firstFail.expected) +
+        '</p><p>Observed: ' + escapeHtml(result.firstFail.observed) + '</p>';
     }
     card.detail.innerHTML = detail;
   }
@@ -1294,7 +1526,7 @@
 
   function setBusyUI() {
     const busy = state.busy;
-    $$('[data-run], [data-play], [data-model], [data-scrub], #runAll, [data-action]').forEach((btn) => {
+    $$('[data-run], [data-play], [data-model], [data-scrub], [data-workload], #runAll, [data-action]').forEach((btn) => {
       btn.disabled = busy;
     });
     if (!busy) {
@@ -1315,13 +1547,26 @@
     if (!state.ready || state.busy) return;
     const card = state.cards[id];
     if (!card) return;
+    if (state.workload !== id) selectWorkload(id);
     const expected = expectedFor(id);
     state.busy = true;
     setBusyUI();
-    if (card.spin) resetSpinRunState(card);
+    if (card.spin) {
+      resetSpinRunState(card);
+      setVerdict(card, 'running', 'Running ' + (card.test.label || id),
+        'Preparing the ' + (card.test.frames || 50) + '-frame verification.');
+    } else {
+      resetCardRunState(card, id);
+      setVerdict(card, 'running', 'Running ' + (card.test.label || id),
+        id === 'checkers'
+          ? 'Rendering and hashing three full ' + card.test.width + ' × ' + card.test.height + ' frames.'
+          : 'Rendering and hashing one ' + card.test.width + ' × ' + card.test.height + ' frame.');
+    }
+    setEvidenceLabel(card, 'View evidence');
     setBadge(card, 'running', 'Running');
     card.meta.textContent = card.spin ? '' : 'Running…';
     setRunStatus((card.test.label || id) + ' running…');
+    markInstrumentsRunning(card.test.label || id);
     try {
       let result;
       if (id === 'reference') {
@@ -1386,15 +1631,21 @@
       if (card.spin) applySpinResult(card, result);
       else applyResult(card, id, result);
       state.lastRun = Object.assign({ id: id, label: card.test.label || id }, result);
+      if (card.spin) state.lastRun.model = spinModel(card).id;
+      state.lastRun.scope = card.spin ? result.total + ' frames'
+        : (id === 'checkers' ? '3 full frames' : '1 frame');
+      state.lastRun.at = Date.now();
       updateInstruments(state.lastRun);
+      syncInstrumentCurrency();
       setRunStatus((card.test.label || id) + ': ' + (result.pass ? 'PASS' : 'FAIL') +
-        ' · ' + result.hostMs.toFixed(1) + ' ms host');
+        ' · ' + result.hostMs.toFixed(1) + ' ms host for ' + state.lastRun.scope);
     } catch (err) {
       if (card.spin) {
         spinSay(card, 'Error ' + ((err && err.code) || 'UNEXPECTED'), 'bad');
         setSpinParity('ERROR', spinModel(card).label, 'is-fail');
       }
       applyRunError(card, id, err);
+      markInstrumentsStale((card.test.label || id) + ' error');
       setRunStatus((card.test.label || id) + ': error ' + (err.code || 'UNEXPECTED'));
     } finally {
       state.busy = false;
@@ -1414,11 +1665,13 @@
   RunError.prototype.constructor = RunError;
 
   function applyResult(card, id, result) {
+    const frames = id === 'checkers' ? 3 : 1;
+    const matched = result.hashes.filter((hash, index) => hashEquals(hash, result.expected[index])).length;
     setBadge(card, result.pass ? 'pass' : 'fail',
       result.pass ? '✓ PASS' : '✗ FAIL');
     card.meta.textContent = result.pass ? 'Verified' : 'Mismatch';
-    card.ms.textContent = result.hostMs.toFixed(1) + ' ms' +
-      (id === 'checkers' ? ' (3 frames)' : '');
+    card.ms.textContent = result.hostMs.toFixed(1) + ' ms · ' + frames +
+      (frames === 1 ? ' frame' : ' frames');
 
     const observedEl = card.observed;
     observedEl.textContent = '';
@@ -1445,23 +1698,53 @@
       }
     }
 
+    if (result.pass) {
+      if (id === 'checkers') {
+        setVerdict(card, 'pass', '3/3 full frames match',
+          'All three ' + card.test.width + ' × ' + card.test.height +
+          ' SHA-256 frames match. The preview is a cropped board; it is not the hashed area.');
+      } else {
+        setVerdict(card, 'pass', 'Single frame matches',
+          'The ' + card.test.width + ' × ' + card.test.height +
+          ' frame hash matches the pinned FNV-1a 64 value.');
+      }
+      setEvidenceLabel(card, 'View evidence');
+    } else {
+      if (id === 'checkers') {
+        setVerdict(card, 'fail', matched + '/3 full frames match',
+          'At least one full ' + card.test.width + ' × ' + card.test.height +
+          ' frame differs. Expected and observed hashes are in Evidence.');
+      } else {
+        setVerdict(card, 'fail', 'Reference hash mismatch',
+          'The rendered frame did not match the pinned hash. Expected and observed values are in Evidence.');
+      }
+      setEvidenceLabel(card, 'Inspect mismatch evidence');
+    }
+
     let detail = '';
     if (card.test.description) detail += '<p>' + escapeHtml(card.test.description) + '</p>';
     detail += '<p>Hash: ' + escapeHtml(String(card.test.hash || 'fnv1a64').toUpperCase()) +
       ' · Frame ' + card.test.width + '×' + card.test.height + '</p>';
+    detail += '<p><strong>Expected ' + (id === 'checkers' ? 'full-frame hashes' : 'hash') + '</strong><br>' +
+      result.expected.map((h) => escapeHtml(h)).join('<br>') + '</p>';
+    detail += '<p><strong>Observed ' + (id === 'checkers' ? 'full-frame hashes' : 'hash') + '</strong><br>' +
+      result.hashes.map((h) => escapeHtml(h)).join('<br>') + '</p>';
     if (id === 'checkers') {
-      detail += '<p>Frames 0/1/2 (initial, first move, second move). Canvas shows a 160×160 board crop of frame 2, upscaled; hashes cover the full ' +
-        card.test.width + '×' + card.test.height + ' frame.</p>';
-      detail += '<p>' + result.perFrame.map((f) =>
+      const crop = $('.preview-cap', card.el);
+      detail += '<p>Frames 0/1/2 (initial, first move, second move). The canvas shows a ' +
+        '128×128 board crop of frame 2, upscaled; all three hashes cover the full ' +
+        card.test.width + '×' + card.test.height + ' frame.' +
+        (crop ? ' The same crop explanation is shown beside the preview.' : '') + '</p>';
+      detail += '<p>Per-frame host time: ' + result.perFrame.map((f) =>
         'frame ' + f.frame + ': ' + f.ms.toFixed(1) + ' ms').join(' · ') + '</p>';
     }
+    detail += '<p>Host wall time: ' + result.hostMs.toFixed(1) +
+      ' ms for ' + frames + (frames === 1 ? ' frame' : ' full frames') +
+      ' (JavaScript performance.now). Simulated device cycles: ' +
+      fmtInt(result.stats.cycles) + ' (virtual, not wall time).</p>';
     detail += '<p>Stats parity: ' + (Number(result.stats.parity) >= 0.5 ? '1 (renderer agrees)' : '0') +
       ' · bytes written ' + fmtInt(result.stats.bytesWritten) +
       ' · texture samples ' + fmtInt(result.stats.textureSamples) + '</p>';
-    if (result.error) {
-      detail += '<p>Expected ' + escapeHtml(result.error.expected) +
-        ' · observed ' + escapeHtml(result.error.observed) + '</p>';
-    }
     card.detail.innerHTML = detail;
     setRunStatus((card.test.label || id) + ': ' + (result.pass ? 'PASS' : 'FAIL'));
     if (!result.pass) {
@@ -1472,22 +1755,41 @@
   function applyRunError(card, id, err) {
     const code = (err && err.code) || 'UNEXPECTED';
     setBadge(card, 'fail', '✗ ERROR');
+    setVerdict(card, 'fail', 'Run failed · ' + code,
+      (err && err.observed ? String(err.observed) : err && err.message ? err.message : 'Unknown error') +
+      '. Expected and observed values are in Evidence.');
+    setEvidenceLabel(card, 'Inspect failure evidence');
     card.meta.textContent = 'Error ' + code;
+    card.observed.classList.remove('hash-list');
     card.observed.textContent = '✗ ' + (err && err.observed ? err.observed : err.message || 'unknown error');
     card.detail.innerHTML = '<p>' + escapeHtml(err && err.message || 'Test failed.') + '</p>' +
       '<p>Code: ' + escapeHtml(code) + '</p>' +
       (err && err.expected ? '<p>Expected: ' + escapeHtml(err.expected) + '</p>' : '') +
+      (err && err.observed ? '<p>Observed: ' + escapeHtml(err.observed) + '</p>' : '') +
       (err && err.detail ? '<p>' + escapeHtml(err.detail) + '</p>' : '');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn compact retry-btn';
+    retry.textContent = 'Retry run';
+    retry.addEventListener('click', () => runTest(id));
+    card.detail.appendChild(retry);
   }
 
   async function runAllTests() {
     if (!state.ready || state.busy) return;
+    selectScreen('tests', { focusHeading: true });
     const tests = ((state.manifest && state.manifest.tests) || [])
       .slice()
       .sort((a, b) => (b.kind === 'spin' ? 1 : 0) - (a.kind === 'spin' ? 1 : 0));
+    const outcomes = [];
     for (const test of tests) {
-      if (state.cards[test.id]) await runTest(test.id);
+      if (!state.cards[test.id]) continue;
+      await runTest(test.id);
+      const card = state.cards[test.id];
+      outcomes.push((card.test.label || test.id) + ' ' +
+        (card.badge && /PASS/.test(card.badge.textContent) ? 'PASS' : 'FAIL'));
     }
+    setRunStatus('Run all complete · ' + outcomes.join(' · '));
   }
 
   /* ── Instruments ────────────────────────────────────────────────────── */
@@ -1572,6 +1874,82 @@
     if (summary) summary.textContent = status + ' · ' + label;
   }
 
+  function modelLabel(id) {
+    const spin = state.tests['model-spin'];
+    const models = spin && Array.isArray(spin.models) ? spin.models : [];
+    const model = models.filter((m) => m && m.id === id)[0];
+    return model ? (model.label || model.id) : id;
+  }
+
+  function runDisplayName(run) {
+    if (!run) return 'No run yet';
+    let name = run.label || run.id || 'Test';
+    if (run.model) name += ' · ' + modelLabel(run.model);
+    return name;
+  }
+
+  function selectionName() {
+    if (state.workload === 'model-spin' && state.model) {
+      return '3D Workloads · ' + modelLabel(state.model);
+    }
+    const test = state.tests[state.workload];
+    return test ? (test.label || test.id) : (state.workload || 'workload');
+  }
+
+  function runMatchesSelection(run) {
+    if (!run) return false;
+    if (run.id !== state.workload) return false;
+    if (run.id === 'model-spin' && run.model && run.model !== state.model) return false;
+    return true;
+  }
+
+  function markInstrumentsRunning(label) {
+    const live = $('#instrLive');
+    if (live) live.textContent = 'Running';
+    const foot = $('#instrFoot');
+    if (foot) foot.textContent = 'Measuring ' + label + ' now. Values update when the run completes.';
+    const summary = $('#flightSummary');
+    if (summary) summary.textContent = 'Running · ' + label;
+  }
+
+  function markInstrumentsStale(reason) {
+    const live = $('#instrLive');
+    if (live) live.textContent = 'Prior run';
+    const foot = $('#instrFoot');
+    const run = state.lastRun;
+    if (foot) {
+      foot.textContent = run
+        ? 'Prior run: ' + runDisplayName(run) + (run.scope ? ' · ' + run.scope : '') +
+          '. Not the current selection (' + (reason || selectionName()) + '). Run to refresh. ' +
+          'Host ' + run.hostMs.toFixed(1) + ' ms; ' + fmtInt(run.stats.cycles) +
+          ' simulated cycles (virtual).'
+        : 'No run yet. Run ' + selectionName() + ' to populate the instruments.';
+    }
+    const summary = $('#flightSummary');
+    if (summary) summary.textContent = 'Prior run' + (run ? ' · ' + runDisplayName(run) : '');
+  }
+
+  function syncInstrumentCurrency() {
+    const run = state.lastRun;
+    if (!run) {
+      markInstrumentsStale(selectionName());
+      return;
+    }
+    if (!runMatchesSelection(run)) {
+      markInstrumentsStale(selectionName());
+      return;
+    }
+    const live = $('#instrLive');
+    if (live) live.textContent = 'Current run';
+    const foot = $('#instrFoot');
+    if (foot) {
+      foot.textContent = 'Current run: ' + runDisplayName(run) +
+        (run.scope ? ' · ' + run.scope : '') + ' · host ' + run.hostMs.toFixed(1) +
+        ' ms (wall time). ' + fmtInt(run.stats.cycles) +
+        ' simulated cycles are virtual, not wall time.';
+    }
+  }
+
   function updateInstruments(run) {
     if (!run || !run.stats) return;
     const stats = run.stats;
@@ -1622,13 +2000,7 @@
       summary.textContent = 'Over ' + (coverage * 100).toFixed(0) + '% · T ' + fmtBytes(trafficBytes) +
         ' · ' + (parity ? 'PASS' : 'FAIL') + ' · ' + run.hostMs.toFixed(1) + ' ms';
     }
-    const live = $('#instrLive');
-    if (live) live.textContent = run.label || 'Live';
-    const foot = $('#instrFoot');
-    if (foot) {
-      foot.textContent = 'Last run: ' + (run.label || 'test') + ' · host ' +
-        run.hostMs.toFixed(1) + ' ms. Simulated cycles are virtual, not wall time.';
-    }
+    syncInstrumentCurrency();
   }
 
   /* ── Panel wiring ───────────────────────────────────────────────────── */
@@ -1645,8 +2017,10 @@
         const action = btn.dataset.action;
         if (action === 'open-quickstart') {
           selectScreen('quickstart', { focusHeading: true });
+        } else if (action === 'open-tests') {
+          selectScreen('tests', { focusHeading: true });
         } else if (action === 'run-reference' || action === 'run-checkers') {
-          selectScreen('tests');
+          selectScreen('tests', { focusHeading: true });
           runTest(action === 'run-reference' ? 'reference' : 'checkers');
         }
       });
@@ -1800,6 +2174,16 @@
       : 'A boot check failed, so the panel is not revealed.';
     $('#rcExpected').textContent = err.expected || '—';
     $('#rcObserved').textContent = err.observed || '—';
+    const hint = $('#rcHint');
+    if (hint) {
+      hint.textContent = String(err.check) === 'manifest'
+        ? 'Restore web/manifest.json and reload. Copy diagnostics if the artifact is present but rejected.'
+        : String(err.check) === 'wasm'
+          ? 'Restore web/lodolite_gpu_web.wasm and reload. Copy diagnostics if the artifact is present but rejected.'
+          : String(err.check) === 'abi'
+            ? 'The manifest and wasm disagree. Redeploy a matching pair, then reload.'
+            : 'The device rendered the wrong reference frame. Reload, then copy diagnostics if it recurs.';
+    }
 
     const passing = state.bootChecks.filter((c) => c.status === 'pass').map((c) => c.name);
     const raw = {
@@ -1890,7 +2274,7 @@
           if (running && typeof running.then === 'function') {
             running.then(() => {
               const card = state.cards[state.demo];
-              if (card && window.matchMedia('(max-width: 960px)').matches) {
+              if (card && window.matchMedia('(max-width: 1023px)').matches) {
                 card.el.scrollIntoView({
                   block: 'start',
                   behavior: reducedMotion() ? 'auto' : 'smooth'

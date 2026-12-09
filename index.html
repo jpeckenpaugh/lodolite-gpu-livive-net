@@ -59,8 +59,9 @@
       </dl>
       <div class="recovery-actions">
         <button class="btn primary" id="rcCopy" type="button">Copy diagnostics</button>
-        <button class="btn" id="rcRetry" type="button">Reload</button>
+        <button class="btn" id="rcRetry" type="button">Reload device</button>
       </div>
+      <p class="recovery-hint" id="rcHint">Restore the failed artifact, then reload the device.</p>
       <details class="detail">
         <summary>Raw detail</summary>
         <pre id="rcDetail">—</pre>
@@ -120,15 +121,17 @@
           <div class="row"><span class="row-label">ABI</span><span class="row-value mono" id="devAbi">—</span></div>
           <div class="row"><span class="row-label">Renderer</span><span class="row-value mono" id="devRenderer">—</span></div>
           <div class="row"><span class="row-label">Wasm SHA-256</span><span class="row-value mono truncate" id="devSha">—</span></div>
+          <div class="row"><span class="row-label">Boot checks</span><span class="row-value" id="devBoot">—</span></div>
           <div class="row"><span class="row-label">Health</span><span class="row-value" id="devHealth">—</span></div>
           <div class="row"><span class="row-label">Limits</span><span class="row-value mono" id="devLimits">—</span></div>
         </div>
       </section>
 
       <section class="group" aria-labelledby="actionsGroupTitle">
-        <h2 class="group-title" id="actionsGroupTitle">Actions</h2>
+        <h2 class="group-title" id="actionsGroupTitle">Run something</h2>
         <div class="card action-card">
-          <button class="btn primary wide" type="button" data-action="run-reference">Run reference frame</button>
+          <button class="btn primary wide" type="button" data-action="open-tests">Choose a workload</button>
+          <button class="btn wide" type="button" data-action="run-reference">Run reference frame</button>
           <button class="btn wide" type="button" data-action="run-checkers">Run Checkers parity</button>
           <button class="btn wide" type="button" data-action="open-quickstart">Open Quickstart</button>
           <div class="link-row" aria-label="Source repositories">
@@ -170,10 +173,14 @@
     <section class="screen" id="screen-tests" data-screen="tests" aria-labelledby="testsTitle" hidden>
       <header class="title-block">
         <h1 id="testsTitle">Tests</h1>
-        <p class="lead">Visual workloads executed by the wasm GPU. Hashes are compared against the manifest fixtures.</p>
+        <p class="lead">Pick a workload, run it, and read what the comparison established. The selected model, frame and evidence stay together while you inspect them.</p>
       </header>
       <section class="group" aria-labelledby="testsGroupTitle">
-        <h2 class="group-title" id="testsGroupTitle">Workloads</h2>
+        <div class="workbench-head">
+          <h2 class="group-title" id="testsGroupTitle">Workload</h2>
+          <p class="workbench-hint" id="workloadHint">Three ways to exercise the GPU.</p>
+        </div>
+        <div class="workload-tabs" id="workloadTabs" role="tablist" aria-label="Workload"></div>
         <div class="test-list" id="testList"></div>
       </section>
       <p class="live-status" id="runStatus" role="status" aria-live="polite"></p>
@@ -185,6 +192,15 @@
         <h1 id="quickstartTitle">Quickstart</h1>
         <p class="lead">A short guide to booting the device, reading the tests and interpreting the instruments.</p>
       </header>
+      <section class="group" aria-labelledby="readTitle">
+        <h2 class="group-title" id="readTitle">Reading a result</h2>
+        <div class="card read-card">
+          <div class="read-row"><span class="read-key">Not run</span><span>The selected workload has no result yet. A prior model's PASS is never borrowed.</span></div>
+          <div class="read-row"><span class="read-key">Running</span><span>Frames are being rendered and hashed. Controls are paused until the run finishes.</span></div>
+          <div class="read-row"><span class="read-key is-ok">Verified</span><span>The stated frames matched the pinned hashes. Open Evidence for hashes, timing and provenance.</span></div>
+          <div class="read-row"><span class="read-key is-bad">Failed</span><span>The result names the first mismatching frame. Evidence shows expected and observed values.</span></div>
+        </div>
+      </section>
       <section class="group" aria-labelledby="pdfGroupTitle">
         <h2 class="group-title" id="pdfGroupTitle">Guide</h2>
         <div class="card">
