@@ -25,7 +25,7 @@ web/screenshots/           guide captures/crops
 
 ```sh
 sh web/build.sh                 # build wasm, wasm-opt -Oz, update manifest build
-node web/wasm/smoke.mjs         # 5,785 assertions, 4 x 50 spin frames
+node web/wasm/smoke.mjs         # 5,905 assertions, spins + snapshot integrity
 sh web/build.sh --check         # rebuild and fail unless wasm is byte-identical
 sh web/quickstart.sh            # regenerate screenshots + 4-page PDF
 python3 -m http.server 8000     # local: http://localhost:8000/
@@ -36,7 +36,7 @@ panel in headless Chrome and assert navigation, model runs, evidence, recovery,
 focus and three viewports:
 
 ```sh
-sh tools/ux-verify/run.sh       # 149 assertions; OUT=... keeps captures
+sh tools/ux-verify/run.sh       # 171 assertions; OUT=... keeps captures
 ```
 
 They are a local tool, not part of the CI static gate. See
@@ -55,21 +55,54 @@ ABI or reference hash does not match. Current shape:
 - `schema: lodolite.gpu.harness/1`
 - `abi: { version: 1, transport: wasm }`
 - `build`: generated id, wasm sha256, built-at, rustc/cargo/wasm-opt
-- `capabilities`: reference, checkers, modelSpin, gemSpin, compute/glsl/snapshot
-- `tests`: `model-spin` first, then reference and checkers. `model-spin.models[]`
-  carries the four fixture paths, `framesDir` and `expectedSequence`.
+- `capabilities`: `reference`, `checkers`, `modelSpin`, `gemSpin` and
+  `snapshot` are `true`; `compute` and `glsl` are `false`
+- `tests`: `model-spin` first, then reference, checkers and snapshot.
+  `model-spin.models[]` carries the four fixture paths, `framesDir` and
+  `expectedSequence`; the snapshot test pins the tick-40 continuation hash.
 
 The wasm exports:
 
 ```text
 gpu_abi_version, gpu_health, gpu_last_error, gpu_reset
 gpu_run_reference, gpu_run_checkers, gpu_run_gem (alias), gpu_run_spin(model, frame)
+gpu_checkers_session_begin, gpu_checkers_session_step
+gpu_snapshot_store, gpu_snapshot_restore, gpu_snapshot_tick, gpu_snapshot_len
 gpu_gem_frames, gpu_spin_models, gpu_spin_frames
 gpu_frame_ptr/len/width/height, gpu_hash_ptr/len, gpu_stats_ptr/len
 ```
 
 Stats is `f64[8]`: draws, instances, vertices, fragments, texture_samples,
 bytes_written, simulated_cycles, parity. Spin hashes are SHA-256 over raw RGBA.
+
+## Snapshot & resume
+
+The fourth Tests card runs the Checkers session drill:
+
+```text
+Begin → step to tick 20 → Store → step to tick 40 (hash A)
+      → Restore → step to tick 40 (hash B)
+```
+
+A and B must both match the pinned tick-40 hash
+`0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3`.
+`?demo=snapshot` opens Tests and runs it. The live session is bounded to
+0→20→40; a further step returns `-3` and does not wrap.
+
+`gpu_snapshot_store()` keeps the `LGLE` bytes, saved tick, length and a
+SHA-256 digest over the complete byte stream in bridge statics.
+`gpu_snapshot_restore()` checks magic/version, recomputes and compares the
+digest, then lets `Context::restore` validate structure before replacing live
+state. Absent, header-corrupt or payload-corrupt snapshots return nonzero and
+leave the live frame, hash, session tick and stored slot untouched.
+
+```sh
+node web/wasm/smoke.mjs   # includes header/payload corruption and a second drill
+```
+
+The smoke gate locates the live slot in exported wasm memory, corrupts the
+header and a byte at slot offset +2,000,000, then repairs both. It also checks
+that a fresh store from the restored tick-20 context is byte-identical.
 
 ## 3D Workloads
 

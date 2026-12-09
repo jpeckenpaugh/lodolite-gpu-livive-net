@@ -178,7 +178,8 @@ creating contexts, binding buffers, compiling shaders or choosing an arbitrary
 snapshot stream. The host can only run the fixed workloads that the bridge
 embeds. V2 M1 adds one narrow exception: the bridge can snapshot and restore
 its own fixed Checkers context through `gpu_snapshot_store` and
-`gpu_snapshot_restore`; the byte stream is not caller-supplied.
+`gpu_snapshot_restore`; the byte stream is not caller-supplied, and the bridge
+checks its saved SHA-256 before restoring.
 
 `web/manifest.json:25-33` declares the capability flags:
 

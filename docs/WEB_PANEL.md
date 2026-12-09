@@ -132,6 +132,15 @@ so hash B cannot come from a tick-0 rebuild. `?demo=snapshot` opens Tests and
 runs the drill. The restored path is never a destructive control in production;
 absent/corrupt snapshot failures are covered by the wasm smoke gate.
 
+On `gpu_snapshot_store()` the bridge computes SHA-256 over the complete `LGLE`
+byte stream and keeps the 32-byte digest in a fixed static. On
+`gpu_snapshot_restore()` it checks the magic/version header, recomputes and
+compares the digest, and only then calls `Context::restore`, which validates
+the full structure before replacing live state. A header or payload change
+returns nonzero, records the snapshot error, and leaves the live frame, hash,
+session tick and stored slot unchanged. Atomic replacement applies to
+checksummed snapshots; the digest is what makes a payload edit detectable.
+
 At phone width the four tabs use a two-row grid instead of shrinking labels.
 Hashes wrap with `overflow-wrap: anywhere`; neither the summary nor evidence
 introduces horizontal scrolling at 390 px.
@@ -231,8 +240,9 @@ gpu_run_reference()      -> i32      render the 128x128 reference scene
 gpu_run_checkers(frame)  -> i32      frame 0 initial, 1 first, 2 second, 3 tick600
 gpu_checkers_session_begin() -> i32  reset Checkers session to tick 0
 gpu_checkers_session_step()  -> i32  advance one move: 0→20 or 20→40
-gpu_snapshot_store()     -> i32      capture Checkers context into the bridge slot
-gpu_snapshot_restore()   -> i32      restore the slot atomically; nonzero on invalid
+gpu_snapshot_store()     -> i32      capture Checkers context + SHA-256 into the slot
+gpu_snapshot_restore()   -> i32      verify header/digest/structure, then restore
+
 gpu_snapshot_tick()      -> u32      saved snapshot tick (20 in the drill)
 gpu_snapshot_len()       -> u32      saved snapshot byte length
 gpu_frame_ptr()          -> *const u8
@@ -343,8 +353,9 @@ again through the same workflow after any material UI change.
 - `gpu_run_reference()` reports `0x09bf7db223e17525`.
 - Checkers frames report the three pinned fixture hashes.
 - The Snapshot & resume card stores at tick 20, reports tick-40 hash A and hash
-  B both equal to the pinned continuation, and survives a second drill and a
-  corrupt/absent restore failure without moving the live session.
+  B both equal to the pinned continuation, and survives a second drill and
+  absent/header-corrupt/payload-corrupt restore failures without moving the
+  live frame, hash or session tick.
 - 3D Workloads verifies all 50 frames for each of the four models and reports
   50/50 per model; background alpha is 0, model alpha is 255, and the
   checkerboard is a viewer aid.

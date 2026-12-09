@@ -95,7 +95,7 @@ CDP_PORT=9222 BASE=http://127.0.0.1:8123 OUT=/tmp/shots node tools/ux-verify/dri
 - 390 px Quickstart guide captures (the committed PDF is regenerated separately
   by `web/quickstart.sh`).
 - Byte-identical wasm rebuilds (`sh web/build.sh --check` is the local check) or
-  the 5,891-assertion wasm smoke (`node web/wasm/smoke.mjs`).
+  the 5,905-assertion wasm smoke (`node web/wasm/smoke.mjs`).
 - Safari, Firefox, WebGPU, or any remote/live deployment. It only exercises the
   local checkout.
 

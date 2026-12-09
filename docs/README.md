@@ -36,8 +36,8 @@ efforts:
     `true` flag has no handler (`CAPABILITY_UNSUPPORTED`); see the Web exposure
     section of `docs/gles-es32-matrix.md`.
   - panel `0.1.0`, harness contract `lodolite.gpu.harness/1`, ABI `1`
-  - build `wasm-20261209-210830`, wasm **321,187 bytes**, sha256
-    `74b4651c61225fc87c9f7ce5b3c432fe9645e52c538b4d8f1669240511ff407e`
+  - build `wasm-20261209-213643`, wasm **321,437 bytes**, sha256
+    `edf4991e5183cbe34b22d5167fe82db2f53fa9e7710bbe56e96f1328c89e0c2b`
   - **3D Workloads** leads Tests: four 50-frame spins, transparent
     `(0,0,0,0)` background, checkerboard viewer matte, per-model 50/50
     verification.
@@ -46,7 +46,8 @@ efforts:
   - **Snapshot & resume** is the fourth Tests card: Begin → tick 20 → Store →
     tick 40 hash A → Restore → tick 40 hash B, both pinned to
     `0ae34bf7…67a3`; `?demo=snapshot`. Six additive exports, no ABI or panel
-    version change.
+    version change. Store keeps a SHA-256 over the full `LGLE` bytes; restore
+    rejects header or payload corruption before replacing live state.
   - 4-page Quickstart PDF synced and embedded in the Quickstart tab.
 - **3D assets** (goldens are native GPU golden masters; independently verified
   by `tools/spin-oracle`):
@@ -82,7 +83,7 @@ tools/spin-oracle/run.sh --model all --frame all --check \
 
 # Web build, smoke and PDF
 sh web/build.sh
-node web/wasm/smoke.mjs          # 5,891 assertions, 4 x 50 spin frames + snapshot
+node web/wasm/smoke.mjs          # 5,905 assertions, 4 x 50 spin frames + snapshot
 sh web/build.sh --check
 sh web/quickstart.sh             # regenerates screenshots + 4-page PDF
 
@@ -155,7 +156,7 @@ evidence; read them after the canonical docs and obey their trust order.
 
 1. V2 panel: Compute and GLSL cards (Snapshot & resume landed in M1).
 2. Web CI/parity gate — **done** in `.github/workflows/web-panel.yml`
-   (committed wasm hash, 5,891-assertion smoke, PDF page count, version guard).
+   (committed wasm hash, 5,905-assertion smoke, PDF page count, version guard).
    Byte-identical rebuild and the 390 px browser check remain local-only.
 3. B28d browser GPU appliance.
 4. Performance report / benchmark baseline for the software GPU.
