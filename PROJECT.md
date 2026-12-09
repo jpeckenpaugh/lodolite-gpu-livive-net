@@ -208,11 +208,10 @@ runs, with render/readback/hash separated and deterministic counters and digests
 pinned.
 
 The PM ran it twice independently. Every deterministic counter and digest
-matched; the only difference was the host-derived Checkers render ratio
-(4.70 versus 5.08 times the raster path), which is expected wall-clock noise.
-All eight determinism flags passed, including native/browser frame hashes,
-cached-vs-direct parity and spin sequence pins. The recorded run takes about 50 s
-on the baseline host. Recorded caveats: one Apple M4 host, wall-clock host time
+matched; the only difference was the host-derived Checkers render ratio, which is
+expected wall-clock noise. All eight determinism flags passed, including
+native/browser frame hashes, cached-vs-direct parity and spin sequence pins. The
+recorded run takes about 50 s on the baseline host. Recorded caveats: one Apple M4 host, wall-clock host time
 only, no physical scan-out or GPU claim, and browser time scopes the wasm calls
 rather than panel DOM/canvas work. `poc/gles/examples/spin_bench.rs` repeats the
 `model_spin` command sequence for measurement and fails if any frame digest
