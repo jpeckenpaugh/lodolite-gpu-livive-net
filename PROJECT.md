@@ -131,3 +131,9 @@ alpha 255. The panel previews alpha with a checkerboard.
 | Quickstart | 4-page PDF synced with the 3D Workloads card, four-model contact sheet and manifest-derived build facts |
 
 No version bump; build metadata only.
+
+### Model verification status · 2026-12-09
+
+The PM accepted the local `web/panel.js` change on base `3f97459` after independent verification. The status owner implemented the panel change, the reviewer checked it, and the records owner updated `PROJECT.md`. Deployment was outside this assignment.
+
+From the repository root, `node --check web/panel.js` and `git diff --check -- web/panel.js` passed. `node web/wasm/smoke.mjs` passed all 5,785 assertions using the committed assets. To reproduce the UI check, serve the checkout and open `/?demo=model-spin`. After the gem passed, selecting NPU board showed “Not run” and parity 0. Choosing “Verify 50” showed “Verifying NPU board · 44/50” during the run, then “50/50 frames match” and parity 100. The observed host time was 291.2 ms. No open blockers.

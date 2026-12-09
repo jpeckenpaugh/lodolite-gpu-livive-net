@@ -990,6 +990,7 @@
     if (spin.modelName) spin.modelName.textContent = model.label;
     if (card.expected) card.expected.textContent = model.expectedSequence || '—';
     resetSpinRunState(card);
+    setSpinParity('Not run', model.label, 'is-idle');
     updateSpinFrameLabel(card, 0);
     updateGoldenFrame(id, 0);
     loadSpinFixture(card, index);
@@ -1121,6 +1122,9 @@
 
   async function runSpinVerification(card, id) {
     const model = spinModel(card);
+    const progress = 'Verifying ' + model.label + ' · ';
+    spinSay(card, progress + '0/' + card.spin.frames);
+    setSpinParity('Verifying', model.label, 'is-idle');
     const fixture = await fixtureFor(card);
     const ex = state.instance.exports;
     const test = card.test;
@@ -1191,12 +1195,12 @@
       card.spin.frame = frame;
       updateSpinFrameLabel(card, frame);
       if (card.spin.golden) updateGoldenFrame(id, frame);
-      card.meta.textContent = 'Verified ' + (frame + 1) + ' / ' + total;
 
       if (hash !== expected[frame]) {
         firstFail = { frame: frame, expected: expected[frame], observed: hash };
         break;
       }
+      spinSay(card, progress + (frame + 1) + '/' + total);
       if (frame % 4 === 3) {
         await new Promise((resolve) => window.setTimeout(resolve, 0));
       }
@@ -1290,7 +1294,7 @@
 
   function setBusyUI() {
     const busy = state.busy;
-    $$('[data-run], [data-play], #runAll, [data-action]').forEach((btn) => {
+    $$('[data-run], [data-play], [data-model], [data-scrub], #runAll, [data-action]').forEach((btn) => {
       btn.disabled = busy;
     });
     if (!busy) {
@@ -1314,8 +1318,9 @@
     const expected = expectedFor(id);
     state.busy = true;
     setBusyUI();
+    if (card.spin) resetSpinRunState(card);
     setBadge(card, 'running', 'Running');
-    card.meta.textContent = 'Running…';
+    card.meta.textContent = card.spin ? '' : 'Running…';
     setRunStatus((card.test.label || id) + ' running…');
     try {
       let result;
@@ -1385,7 +1390,10 @@
       setRunStatus((card.test.label || id) + ': ' + (result.pass ? 'PASS' : 'FAIL') +
         ' · ' + result.hostMs.toFixed(1) + ' ms host');
     } catch (err) {
-      if (card.spin) spinSay(card, 'Error ' + ((err && err.code) || 'UNEXPECTED'), 'bad');
+      if (card.spin) {
+        spinSay(card, 'Error ' + ((err && err.code) || 'UNEXPECTED'), 'bad');
+        setSpinParity('ERROR', spinModel(card).label, 'is-fail');
+      }
       applyRunError(card, id, err);
       setRunStatus((card.test.label || id) + ': error ' + (err.code || 'UNEXPECTED'));
     } finally {
@@ -1554,6 +1562,14 @@
     g.el.setAttribute('aria-valuetext', ariaText);
     g.el.classList.remove('is-idle', 'is-fail');
     if (stateClass) g.el.classList.add(stateClass);
+  }
+
+  function setSpinParity(status, label, stateClass) {
+    [gauges.rail, gauges.flight].forEach((store) => {
+      setGauge(store, 'parity', 0, status, '', label, status + ' · ' + label, stateClass);
+    });
+    const summary = $('#flightSummary');
+    if (summary) summary.textContent = status + ' · ' + label;
   }
 
   function updateInstruments(run) {
