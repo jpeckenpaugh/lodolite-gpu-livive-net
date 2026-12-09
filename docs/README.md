@@ -131,8 +131,9 @@ evidence; read them after the canonical docs and obey their trust order.
 ## Next candidates
 
 1. V2 panel: Compute, GLSL and snapshot cards.
-2. Web CI/parity gate for every push (build check, smoke, 200 frames, PDF pages,
-   mobile overflow, version guard).
+2. Web CI/parity gate — **done** in `.github/workflows/web-panel.yml`
+   (committed wasm hash, 5,785-assertion smoke, PDF page count, version guard).
+   Byte-identical rebuild and the 390 px browser check remain local-only.
 3. B28d browser GPU appliance.
 4. Performance report / benchmark baseline for the software GPU.
 5. WebGPU compute path, only when a named workload needs it.
