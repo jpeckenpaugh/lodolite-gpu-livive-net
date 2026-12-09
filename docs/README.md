@@ -1,0 +1,130 @@
+# Documentation index
+
+Start here when you boot into this checkout. The workspace contains two related
+efforts:
+
+- the **NPU prototype** (the earlier `poc/quant` + `poc/raster` work pinned to
+  the `lodolite-livive-net` submodule), and
+- the **GPU capability profile + web panel** (`poc/gles`, `web/`), which is the
+  current active surface.
+
+## Read first
+
+| Document | Why |
+|---|---|
+| [`../AGENTS.md`](../AGENTS.md) | Assignment protocol, handoff fields, and the versioning convention (build metadata is not a release version). |
+| [`../PROJECT.md`](../PROJECT.md) | Durable stage register: NPU prototype, portal integration, GLES M0–M4, web panel, model-spin wave. |
+| [`../som.md`](../som.md) · [`../pov.md`](../pov.md) | Original NPU sprint contract and adopted decisions. Historical but authoritative for that work. |
+| [`gles-profile.md`](gles-profile.md) | GLES capability profile: M0 pipeline, M1/M1b measurement, M2 compute, M3 debug, M4 GLSL. |
+| [`gles-glsl.md`](gles-glsl.md) | Restricted GLSL ES 3.00 grammar, IR, stage interface and limitations. |
+| [`gles-m1-m3-plan.md`](gles-m1-m3-plan.md) | Historical M1–M3 dispatch plan; not an acceptance record. |
+| [`WEB_PANEL.md`](WEB_PANEL.md) | Device-first web panel UX, manifest/ABI contract, V1 scope and acceptance. |
+| [`MODEL_SPIN.md`](MODEL_SPIN.md) | 3D model-spin initiative: ablation, golden frames, transparent alpha, four-model wave and decisions. |
+| [`../web/README.md`](../web/README.md) | Web build, ABI, smoke test, goldens, PDF and deploy notes. |
+| [`upstream-proposal.md`](upstream-proposal.md) | NPU upstream benchmark-only proposal; user decision pending. |
+
+## Current state (2026-12-09)
+
+- **GLES M0–M4 accepted** on `main`; `poc/gles` is `no_std` + `alloc`, forbids
+  `unsafe`, no external production deps. **57 tests**, clippy clean.
+- **Web panel V1 is live:** <https://lodolite-gpu.livive.net/>.
+  - panel `0.1.0`, harness contract `lodolite.gpu.harness/1`, ABI `1`
+  - build `wasm-20261209-060654`, wasm **302,935 bytes**, sha256
+    `148965c941b2412b5064b4d45615f6ddd1713406ca4604fa82a8f8d99ecb5c71`
+  - **3D Workloads** leads Tests: four 50-frame spins, transparent
+    `(0,0,0,0)` background, checkerboard viewer matte, per-model 50/50
+    verification.
+  - Reference frame (FNV-1a 64 `0x09bf7db223e17525`) and Checkers parity remain
+    opaque baseline checks below the 3D card.
+  - 4-page Quickstart PDF synced and embedded in the Quickstart tab.
+- **3D assets** (goldens are native GPU golden masters, not an independent CPU
+  oracle):
+
+| Model | Triangles | Sequence |
+|---|---:|---|
+| Lodolite gem | 370 | `5c70c72f…951e7` |
+| NPU board | 786 | `2f9116be…e8d3a` |
+| Human-in-the-Loop | 1,200 | `82020feb…b496` |
+| Digital Buddha | 1,996 | `ada1903c…e4a258` |
+
+- **ARM appliance:** native B28 GPU hypercall is implemented; browser B28d is
+  deferred. See `~/git/arm-rs-livive-net` and `docs/decisions/0015-gpu-hypercall.md`
+  there.
+
+## Commands
+
+```sh
+# GLES library gates
+cargo test -p lodolite-gles --locked --offline
+cargo clippy -p lodolite-gles --all-targets --locked --offline -- -D warnings
+cargo run --release -p lodolite-gles --example checkers_parity
+
+# Native golden checks (gem, npu, human, buddha)
+python3 tools/model_spin_frames.py --fixture fixtures/gem-spin --check
+python3 tools/model_spin_frames.py --fixture fixtures/npu-spin --check
+python3 tools/model_spin_frames.py --fixture fixtures/human-spin --check
+python3 tools/model_spin_frames.py --fixture fixtures/buddha-spin --check
+
+# Web build, smoke and PDF
+sh web/build.sh
+node web/wasm/smoke.mjs          # 5,785 assertions, 4 x 50 spin frames
+sh web/build.sh --check
+sh web/quickstart.sh             # regenerates screenshots + 4-page PDF
+
+# Local panel
+python3 -m http.server 8000
+# http://localhost:8000/?demo=model-spin
+```
+
+Deploy is a push to `main`; GitHub Pages serves `main` root at
+`lodolite-gpu.livive.net`. The committed wasm and PDF mean Pages needs no build.
+
+## Evidence map
+
+- `reports/gles-m1.json`, `reports/gles-m1b.json` — 2D measurement/admission.
+- `reports/{gem,npu,human,buddha}-spin.json` — 3D frame/hash evidence.
+- `fixtures/{gem,npu,human,buddha}-spin/` — compact LGSP assets, JSON hashes,
+  50 PNG goldens, preview and README.
+- `web/manifest.json` — live build, capabilities, tests and model sequence pins.
+- `poc/gles/tests/` — M0 through GLSL and the 3D smoke/gem regressions.
+- `web/wasm/smoke.mjs` — wasm ABI, hashes, alpha and 200-frame spin gate.
+
+## Conventions and guardrails
+
+- **No agent version bumps.** Panel version is `0.1.0`; release/version changes
+  are a human release-owner decision. Build ids and wasm hashes change every
+  deploy. See the versioning convention in `AGENTS.md`.
+- **Build metadata ≠ release version.** The manifest build object is generated
+  by `web/build.sh`.
+- **Golden master vs oracle.** Native frames are the golden master for
+  native/wasm parity. An independent CPU rasterizer oracle is still a follow-up.
+- **Source GLBs are external.** The 3D source models live in
+  `/Users/jarad/git/lodolite-3d-models` and are not committed. Only the compact
+  LGSP assets and their source hashes belong in the repo.
+- **Transparent alpha is binary.** Background `(0,0,0,0)`, model pixels alpha
+  255; no antialiasing, so edges are hard. The checkerboard is a viewer aid.
+- **Pinned tables.** The wasm camera/projection and 50 cos/sin pairs are pinned
+  as exact f32 bit patterns to reproduce native hashes without trig in `no_std`.
+  They are covered by hash parity, not a direct fixture-to-table unit test.
+
+## Known deferred work
+
+- 3D Workloads are the current top card; compute and GLSL test cards are still
+  not exposed in the panel.
+- Snapshot/restore UI, diagnostics/debug-message sheet.
+- Browser/full WebGPU compute path; the compute tier is native/WebGPU only.
+- ARM appliance browser GPU (B28d).
+- Independent CPU scalar oracle for the 3D goldens.
+- Legacy `gem_spin.rs`/`tests/gem_spin.rs` overlap with the generic
+  `model_spin` renderer; keep them aligned until a cleanup pass.
+- Quickstart screenshots are regenerated by `web/quickstart.sh`; the device/tab
+  captures change bytes incidentally even when only one section is edited.
+
+## Next candidates
+
+1. V2 panel: Compute, GLSL and snapshot cards.
+2. Web CI/parity gate for every push (build check, smoke, 200 frames, PDF pages,
+   mobile overflow, version guard).
+3. B28d browser GPU appliance.
+4. Performance report / benchmark baseline for the software GPU.
+5. WebGPU compute path, only when a named workload needs it.

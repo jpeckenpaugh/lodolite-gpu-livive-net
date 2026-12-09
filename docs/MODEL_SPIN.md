@@ -60,7 +60,7 @@ face colors, golden frames and a web test card.
 
 ## 4. Trial scope (Gem Spin v0)
 
-Assumptions, pending confirmation:
+Assumptions (locked 2026-12-09):
 
 | Parameter | Value |
 |---|---|
@@ -194,8 +194,7 @@ the ARM appliance. The browser appliance still depends on B28d.
    mismatch.
 6. Snapshot/restore at frame 25 reproduces the next frame exactly.
 7. Native and wasm hashes match.
-8. The Quickstart PDF gains a small 3D section/filmstrip; deliberately deferred
-   until the model-spin work is complete.
+8. The Quickstart PDF gained a 3D section/filmstrip; it was synced after Wave 2.
 
 ### Trial v0 result (2026-12-09)
 
@@ -207,9 +206,9 @@ the ARM appliance. The browser appliance still depends on B28d.
 - Native and wasm both report **50/50**, byte-identical to the fixture.
 - Snapshot/restore at frame 25 reproduces frame 26; a truncated fixture and an
   altered hash/angle fail the gates.
-- Panel: Gem spin card with play/pause, scrubber, Verify 50, golden toggle, and
-  50/50 status. Wasm build `wasm-20261209-040627`, panel `0.1.0`, ABI `1`.
-- PDF/docs: Quickstart intentionally not updated yet.
+- Panel at trial v0: Gem spin card with play/pause, scrubber, Verify 50, golden
+  toggle and 50/50 status; later generalized into the 3D Workloads card.
+- PDF/docs: Quickstart deferred at trial v0, then synced after Wave 2.
 
 ### Wave 2 result (2026-12-09)
 
@@ -258,10 +257,10 @@ de-risking worked.
    read poorly.
 4. **Native golden master first**; an independent CPU scalar oracle is a
    follow-up, not a blocker.
-5. Quickstart remains **4 pages**; PDF sync is deferred until the model-spin work
-   is complete.
-6. Keep `gem_spin` specific until the trial passes; it has passed, so the next
-   step is to generalize to `model-spin` for the other three models.
+5. Quickstart remains **4 pages**; the single PDF sync was completed after
+   Wave 2.
+6. `gem_spin` remained the trial implementation; Wave 2 generalized it to
+   `model-spin` and is complete.
 
 ## 9. Recommendation
 

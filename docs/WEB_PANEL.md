@@ -86,6 +86,8 @@ to boot if the schema or ABI does not match.
   "capabilities": {
     "reference": true,
     "checkers": true,
+    "modelSpin": true,
+    "gemSpin": true,
     "compute": false,
     "glsl": false,
     "snapshot": false
@@ -159,7 +161,8 @@ Real in the first iteration:
 - boot sequence and health checks
 - Device screen with status, build, ABI, limits, source links
 - **3D Workloads**: four deterministic 50-frame spins (gem, NPU board,
-  Human-in-the-Loop, Digital Buddha), model selector, per-model 50/50
+  Human-in-the-Loop, Digital Buddha) on a transparent `(0,0,0,0)` background,
+  with a checkerboard viewer matte, model selector, per-model 50/50
   verification, playback, scrubber and golden toggle
 - **Reference frame** test: 128×128, FNV-1a 64 hash `0x09bf7db223e17525`
 - **Checkers parity** test: 1280×720, three pinned SHA-256 frame hashes
@@ -211,7 +214,8 @@ headless Chrome; the PDF is committed so Pages needs no build.
 - `gpu_run_reference()` reports `0x09bf7db223e17525`.
 - Checkers frames report the three pinned fixture hashes.
 - 3D Workloads verifies all 50 frames for each of the four models and reports
-  50/50 per model.
+  50/50 per model; background alpha is 0, model alpha is 255, and the
+  checkerboard is a viewer aid.
 - Instruments update from real counters; virtual cycles and host wall time are
   visually separate.
 - The Quickstart tab embeds a 4-page PDF; the download link works.
