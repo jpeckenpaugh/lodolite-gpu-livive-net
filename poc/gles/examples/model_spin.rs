@@ -27,7 +27,7 @@
 //!   --camera-target x,y,z      look-at target (default: 0,0,0)
 //!   --up x,y,z                 camera up vector (default: 0,1,0)
 //!   --ortho-height H           full world-space view height (default: 2.25)
-//!   --background r,g,b,a       opaque clear colour (default: 8,10,18,255)
+//!   --background r,g,b,a       clear colour (default: 0,0,0,0, transparent)
 //!   --frames N                 number of frames in the loop (default: 50)
 //!   --width N / --height N     framebuffer size (default: 320x320)
 //!   --self-test                snapshot/restore check at the loop midpoint
@@ -56,7 +56,7 @@ const DEFAULT_EYE: [f32; 3] = [2.581687, 1.124755, 4.131563];
 const DEFAULT_TARGET: [f32; 3] = [0.0, 0.0, 0.0];
 const DEFAULT_UP: [f32; 3] = [0.0, 1.0, 0.0];
 const DEFAULT_ORTHO_HEIGHT: f32 = 2.25;
-const DEFAULT_BACKGROUND: [u8; 4] = [8, 10, 18, 255];
+const DEFAULT_BACKGROUND: [u8; 4] = [0, 0, 0, 0];
 const NEAR: f32 = 0.1;
 const FAR: f32 = 100.0;
 

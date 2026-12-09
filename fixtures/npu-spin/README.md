@@ -96,7 +96,8 @@ indexed draw.
 The metadata fixes the scene contract for the native/web renderers:
 
 - Orthographic projection.
-- Viewport / frame: **320×320**, background `(8, 10, 18, 255)`.
+- Viewport / frame: **320×320**, transparent background `(0, 0, 0, 0)`; model
+  pixels are opaque (`alpha = 255`).
 - Camera position `(1.918988, 3.715724, 2.740599)`, target `(0,0,0)`,
   up `(0,1,0)`, orthographic view height **2.9** world units. The position is
   yaw **35°**, pitch **48°**, distance 5.
@@ -151,7 +152,7 @@ each frame's `index`, `angle_deg`, `raw_sha256` and `png_sha256`, plus
 `sequence_rgba_sha256`:
 
 ```text
-cea169ec99385c93804e49d60029856e0d9ea5b064a5b22915eb9f92ef467dd2
+2f9116bee76374f3caed8143e65f6a3ce62da60a618b606e06052ed83aae8d3a
 ```
 
 Raw hashes are canonical for GPU parity; PNG hashes pin the committed files.

@@ -21,13 +21,14 @@ const UP: [f32; 3] = [0.0, 1.0, 0.0];
 const ORTHO_HEIGHT: f32 = 2.25;
 const NEAR: f32 = 0.1;
 const FAR: f32 = 100.0;
-const CLEAR_BYTES: [u8; 4] = [8, 10, 18, 255];
+const CLEAR_BYTES: [u8; 4] = [0, 0, 0, 0];
 
-/// FNV-1a 64 of the 50-frame sequence, pinned from the native golden run.
-const SEQUENCE_HASH: u64 = 0x0a12_e5d4_8dc4_aced;
-const FRAME_0_HASH: u64 = 0x3b17_589a_c80a_a7fb;
-const FRAME_25_HASH: u64 = 0x0b9a_e7a0_f954_e1a1;
-const FRAME_26_HASH: u64 = 0x428e_4133_e657_06a2;
+/// FNV-1a 64 of the 50-frame sequence, pinned from the native golden run with
+/// a transparent background.
+const SEQUENCE_HASH: u64 = 0x69cf_0711_6f26_b61c;
+const FRAME_0_HASH: u64 = 0x4a74_2cc8_a2e8_a253;
+const FRAME_25_HASH: u64 = 0x5edd_3280_c018_7e74;
+const FRAME_26_HASH: u64 = 0x79ff_d59b_5bd1_4aae;
 
 const VERTEX_SOURCE: &str = r#"#version 300 es
 in vec4 a_pos;

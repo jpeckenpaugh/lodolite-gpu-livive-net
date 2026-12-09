@@ -48,7 +48,7 @@ const ORTHO_HEIGHT: f32 = 2.25;
 const NEAR: f32 = 0.1;
 const FAR: f32 = 100.0;
 
-const CLEAR_BYTES: [u8; 4] = [8, 10, 18, 255];
+const CLEAR_BYTES: [u8; 4] = [0, 0, 0, 0];
 
 const VERTEX_SOURCE: &str = r#"#version 300 es
 in vec4 a_pos;

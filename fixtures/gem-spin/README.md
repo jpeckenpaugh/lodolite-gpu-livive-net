@@ -80,7 +80,8 @@ indexed draw.
 The metadata fixes the scene contract for the native/web renderers:
 
 - Orthographic projection.
-- Viewport / frame: **320×320**, background `(8, 10, 18, 255)`.
+- Viewport / frame: **320×320**, transparent background `(0, 0, 0, 0)`; model
+  pixels are opaque (`alpha = 255`).
 - Camera position `(2.581687, 1.124755, 4.131563)`, target `(0,0,0)`,
   up `(0,1,0)`, orthographic view height **2.25** world units. The position is
   yaw **32°**, pitch **13°**, distance 5.
