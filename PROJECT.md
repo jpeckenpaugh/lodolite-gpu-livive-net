@@ -66,7 +66,7 @@ The portal integration owner registered `cp-livive-net/` from `git@github.com:jp
 
 ## GLES capability profile (M0–M4)
 
-The OpenGL ES initiative is implemented on `main` as the new [`poc/gles`](poc/gles) crate (`lodolite-gles`). The workload-driven profile is [docs/gles-profile.md](docs/gles-profile.md); dispatch and path ownership are in [docs/gles-m1-m3-plan.md](docs/gles-m1-m3-plan.md). The crate is `#![no_std]` plus `alloc`, forbids `unsafe`, and has no external production dependencies; `lodolite-raster` is a test-only baseline dependency. This is a capability profile, not an ES 3.2 conformance claim. Geometry shaders, tessellation, ASTC/ETC2, cube-map arrays, multiview, transform feedback and occlusion queries remain deliberately out of scope.
+The OpenGL ES initiative is implemented on `main` as the new [`poc/gles`](poc/gles) crate (`lodolite-gles`). The workload-driven profile is [docs/gles-profile.md](docs/gles-profile.md); dispatch and path ownership are in [docs/gles-m1-m3-plan.md](docs/gles-m1-m3-plan.md). The crate is `#![no_std]` plus `alloc`, forbids `unsafe`, and has no external production dependencies; `lodolite-raster` is a test-only baseline dependency. This is a capability profile, not an ES 3.2 conformance claim. Geometry shaders, tessellation, ASTC/ETC2, cube-map arrays, multiview, transform feedback and occlusion queries remain deliberately out of scope. The row-by-row ES 3.2 core gap analysis, with source and test evidence per row and a browser-exposure section, is [docs/gles-es32-matrix.md](docs/gles-es32-matrix.md).
 
 | Stage | Status and owner | Editable paths | Verification / evidence | Blockers or next action |
 |---|---|---|---|---|
