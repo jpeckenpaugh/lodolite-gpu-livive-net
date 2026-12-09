@@ -3,7 +3,7 @@
 Local browser-level verification for the static Lodolite GPU panel. It boots the
 committed panel in headless Chrome over the DevTools Protocol and asserts the
 observable UX and behaviour: landing screens, deep links, the four 3D models,
-Reference/Checkers results, evidence disclosure, Quickstart and About,
+Reference/Checkers/Snapshot results, evidence disclosure, Quickstart and About,
 capability-gated failure modes, recovery screens, focus/keyboard behaviour,
 touch targets, reduced motion, three viewports and horizontal overflow.
 
@@ -53,7 +53,7 @@ summary such as:
 FAIL: 48 passed, 1 failed, 49 assertions
 ```
 
-A passing run ends with `PASS: 149 passed, 0 failed, 149 assertions`. Screenshots
+A passing run ends with `PASS: 171 passed, 0 failed, 171 assertions`. Screenshots
 and `results.json` are written to `OUT`; the server, Chrome and temporary profile
 are always torn down on exit.
 
@@ -75,13 +75,16 @@ CDP_PORT=9222 BASE=http://127.0.0.1:8123 OUT=/tmp/shots node tools/ux-verify/dri
   golden-frame toggle, frame persistence and model-switch resets.
 - Reference and Checkers results, closed-then-opened evidence disclosures,
   provenance text and full hash counts.
+- Snapshot & resume: the drill card, `?demo=snapshot`, tick and both
+  continuation hashes, evidence timeline and byte length, a two-row four-tab
+  phone layout, 390 px hash wrapping, and a mismatched-manifest failure display.
 - Run all from Device, disable-while-running, keyboard tab order and visible
   focus, reduced-motion media emulation and coarse-pointer touch target sizes.
 - Quickstart info dialog: open/close/Escape/outside-click/navigation/keyboard
   focus return; embedded PDF and download state.
 - Capability negative boots by intercepting `web/manifest.json`: declared test
   with capability `false` (`CAPABILITY_MISMATCH`), non-boolean flag
-  (`CAPABILITY_INVALID`) and unsupported `compute`/`glsl`/`snapshot`
+  (`CAPABILITY_INVALID`) and unsupported `compute`/`glsl`
   (`CAPABILITY_UNSUPPORTED`), plus unchanged-manifest boot afterwards.
 - Blocked `manifest.json` and blocked wasm recovery screens.
 
@@ -92,7 +95,7 @@ CDP_PORT=9222 BASE=http://127.0.0.1:8123 OUT=/tmp/shots node tools/ux-verify/dri
 - 390 px Quickstart guide captures (the committed PDF is regenerated separately
   by `web/quickstart.sh`).
 - Byte-identical wasm rebuilds (`sh web/build.sh --check` is the local check) or
-  the 5,785-assertion wasm smoke (`node web/wasm/smoke.mjs`).
+  the 5,891-assertion wasm smoke (`node web/wasm/smoke.mjs`).
 - Safari, Firefox, WebGPU, or any remote/live deployment. It only exercises the
   local checkout.
 

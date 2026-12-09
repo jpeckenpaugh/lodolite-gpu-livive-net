@@ -6,11 +6,12 @@
  * and no network access beyond this origin.
  *
  * Screenshot / inspection URL query affordances (normal visits are unchanged):
- *   ?demo=reference | ?demo=checkers | ?demo=model-spin
+ *   ?demo=reference | ?demo=checkers | ?demo=model-spin | ?demo=snapshot
  *        Reaches Device, opens Tests and runs that test once. Model spin
  *        verification renders all 50 frames of the selected model and reports
- *        a PASS/FAIL sequence. `?demo=gem-spin` and `?demo=gem` are aliases
- *        for model-spin with the gem selected.
+ *        a PASS/FAIL sequence. Snapshot runs the store/restore continuation
+ *        drill. `?demo=gem-spin` and `?demo=gem` are aliases for model-spin
+ *        with the gem selected.
  *   ?model=gem | npu | human | buddha
  *        Selects the 3D Workloads model (default gem).
  *   ?panel=device | tests | quickstart | about
@@ -31,10 +32,13 @@
 
   const REQUIRED_EXPORTS = [
     'gpu_abi_version', 'gpu_health', 'gpu_last_error', 'gpu_reset',
-    'gpu_run_reference', 'gpu_run_checkers', 'gpu_run_spin', 'gpu_spin_models',
-    'gpu_spin_frames', 'gpu_run_gem', 'gpu_gem_frames',
-    'gpu_frame_ptr', 'gpu_frame_len', 'gpu_frame_width', 'gpu_frame_height',
-    'gpu_hash_ptr', 'gpu_hash_len', 'gpu_stats_ptr', 'gpu_stats_len'
+    'gpu_run_reference', 'gpu_run_checkers', 'gpu_checkers_session_begin',
+    'gpu_checkers_session_step', 'gpu_snapshot_store', 'gpu_snapshot_restore',
+    'gpu_snapshot_tick', 'gpu_snapshot_len',
+    'gpu_run_spin', 'gpu_spin_models', 'gpu_spin_frames', 'gpu_run_gem',
+    'gpu_gem_frames', 'gpu_frame_ptr', 'gpu_frame_len', 'gpu_frame_width',
+    'gpu_frame_height', 'gpu_hash_ptr', 'gpu_hash_len', 'gpu_stats_ptr',
+    'gpu_stats_len'
   ];
 
   const KNOWN_CAPABILITIES = [
@@ -52,14 +56,21 @@
     modelSpin: { exports: ['gpu_run_spin', 'gpu_spin_models', 'gpu_spin_frames'] },
     compute: null,
     glsl: null,
-    snapshot: null
+    snapshot: {
+      exports: [
+        'gpu_checkers_session_begin', 'gpu_checkers_session_step',
+        'gpu_snapshot_store', 'gpu_snapshot_restore',
+        'gpu_snapshot_tick', 'gpu_snapshot_len'
+      ]
+    }
   };
 
   const CAPABILITY_FOR_TEST = {
     reference: 'reference',
     checkers: 'checkers',
     'model-spin': 'modelSpin',
-    'gem-spin': 'gemSpin'
+    'gem-spin': 'gemSpin',
+    snapshot: 'snapshot'
   };
 
   const REPO_FALLBACK = {
@@ -74,6 +85,7 @@
     'reference': 'reference',
     'checkers': 'checkers',
     'model-spin': 'model-spin',
+    'snapshot': 'snapshot',
     'gem': 'model-spin',
     'gem-spin': 'model-spin'
   };
@@ -577,6 +589,89 @@
     };
   }
 
+  function runSnapshotRaw() {
+    const ex = state.instance.exports;
+    const expected = expectedFor('snapshot')[0] || '';
+    if (!/^[0-9a-f]{64}$/i.test(expected)) {
+      throw new RunError('FIXTURE_MISSING', 'One pinned tick-40 snapshot hash in manifest.tests',
+        expected || 'missing', 'The snapshot test needs an expected continuation hash.');
+    }
+    const operations = [];
+    const t0 = performance.now();
+
+    function operation(label, call, tick) {
+      const rc = call();
+      if (rc !== 0) {
+        throw new RunError('SNAPSHOT_' + label.toUpperCase().replace(/[^A-Z0-9]+/g, '_'),
+          label + ' to return 0', 'returned ' + rc,
+          'Timeline: ' + operations.map((entry) => entry.label).join(' → '));
+      }
+      const hash = readHash(ex);
+      operations.push({ label: label, tick: tick, hash: hash });
+      return hash;
+    }
+
+    const hash0 = operation('Begin', () => ex.gpu_checkers_session_begin(), 0);
+    const hash20 = operation('Step', () => ex.gpu_checkers_session_step(), 20);
+
+    let rc = ex.gpu_snapshot_store();
+    if (rc !== 0) {
+      throw new RunError('SNAPSHOT_STORE_FAILED', 'gpu_snapshot_store() = 0', 'returned ' + rc,
+        'Timeline: ' + operations.map((entry) => entry.label).join(' → '));
+    }
+    const savedTick = ex.gpu_snapshot_tick() >>> 0;
+    const snapshotLen = ex.gpu_snapshot_len() >>> 0;
+    operations.push({ label: 'Store', tick: savedTick, hash: hash20, bytes: snapshotLen });
+
+    const hashA = operation('Step', () => ex.gpu_checkers_session_step(), 40);
+    rc = ex.gpu_snapshot_restore();
+    if (rc !== 0) {
+      throw new RunError('SNAPSHOT_RESTORE_FAILED', 'gpu_snapshot_restore() = 0', 'returned ' + rc,
+        'Timeline: ' + operations.map((entry) => entry.label).join(' → '));
+    }
+    const restoredTick = ex.gpu_snapshot_tick() >>> 0;
+    const restoredHash = readHash(ex);
+    operations.push({ label: 'Restore', tick: restoredTick, hash: restoredHash, bytes: snapshotLen });
+    const hashB = operation('Step', () => ex.gpu_checkers_session_step(), 40);
+
+    const stats = readStats(ex);
+    let frame = null;
+    try { frame = readFrame(ex); } catch (_) { frame = null; }
+
+    const matchA = hashEquals(hashA, expected);
+    const matchB = hashEquals(hashB, expected);
+    const restoredSaved = restoredHash === hash20;
+    const pass = matchA && matchB && hashesDiffer(hashA, hash20) &&
+      hashesDiffer(hashB, hash20) && restoredSaved && savedTick === 20 &&
+      restoredTick === 20 && snapshotLen > 8;
+    return {
+      pass: pass,
+      hostMs: performance.now() - t0,
+      expected: expected,
+      hash0: hash0,
+      hash20: hash20,
+      hashA: hashA,
+      hashB: hashB,
+      restoredHash: restoredHash,
+      savedTick: savedTick,
+      restoredTick: restoredTick,
+      snapshotLen: snapshotLen,
+      operations: operations,
+      stats: stats,
+      frame: frame,
+      hashes: [hashA, hashB],
+      error: pass ? null : {
+        code: 'SNAPSHOT_CONTINUATION_MISMATCH',
+        expected: expected,
+        observed: 'A ' + hashA + ' · B ' + hashB
+      }
+    };
+  }
+
+  function hashesDiffer(a, b) {
+    return !!a && !!b && a !== b;
+  }
+
   function expectedFor(id) {
     const test = state.tests[id];
     if (!test) return [];
@@ -655,6 +750,9 @@
       const models = Array.isArray(test.models) ? test.models.length : 1;
       return models + ' model' + (models === 1 ? '' : 's') + ' · ' + (test.frames || 50) + ' frames';
     }
+    if (test.id === 'snapshot') {
+      return (test.width || '—') + ' × ' + (test.height || '—') + ' · resume';
+    }
     const frames = test.id === 'checkers' ? '3 frames' : '1 frame';
     return (test.width || '—') + ' × ' + (test.height || '—') + ' · ' + frames;
   }
@@ -663,6 +761,7 @@
     const host = $('#workloadTabs');
     if (!host) return;
     host.textContent = '';
+    host.dataset.count = String(tests.filter((test) => test && test.id).length);
     tests.forEach((test) => {
       if (!test || !test.id) return;
       const btn = document.createElement('button');
@@ -676,7 +775,8 @@
       btn.tabIndex = test.id === state.workload ? 0 : -1;
       const tabLabel = test.id === 'reference' ? 'Reference'
         : test.id === 'checkers' ? 'Checkers'
-          : (test.label || test.id);
+          : test.id === 'snapshot' ? 'Snapshot'
+            : (test.label || test.id);
       btn.innerHTML = '<span class="wt-title">' + escapeHtml(tabLabel) + '</span>' +
         '<span class="wt-sub">' + escapeHtml(workloadSub(test)) + '</span>';
       btn.addEventListener('click', () => selectWorkload(test.id));
@@ -720,7 +820,7 @@
     if (hint) {
       hint.textContent = chosen && chosen.description
         ? chosen.description
-        : 'Three ways to exercise the GPU.';
+        : 'Four ways to exercise the GPU.';
     }
     if (opts && opts.focusPanel) {
       const card = state.cards[target];
@@ -1030,6 +1130,114 @@
     }
   }
 
+  function buildSnapshotCard(test) {
+    const expected = expectedFor('snapshot')[0] || '';
+    const card = document.createElement('article');
+    card.className = 'card test-card snapshot-card';
+    card.dataset.test = test.id;
+    card.id = 'test-card-' + test.id;
+    card.setAttribute('role', 'tabpanel');
+    card.setAttribute('aria-labelledby', 'workload-tab-' + test.id);
+    card.setAttribute('aria-label', test.label || test.id);
+    card.innerHTML =
+      '<header class="test-head">' +
+        '<div><h3 id="test-title-' + escapeHtml(test.id) + '">' + escapeHtml(test.label || test.id) + '</h3>' +
+        '<p class="sub">' + escapeHtml(test.width + ' × ' + test.height) + ' · SHA-256 · save at tick 20</p></div>' +
+        '<span class="badge" data-badge>Not run</span>' +
+      '</header>' +
+      '<div class="preview"><div class="scaled" data-scaled>' +
+        '<canvas data-canvas width="160" height="160" aria-label="Checkers board crop after the restored continuation"></canvas>' +
+      '</div></div>' +
+      '<p class="preview-cap"><strong>Drill:</strong> Begin → step to tick 20 → store → step to tick 40 ' +
+        '(hash A) → restore → step to tick 40 (hash B). <strong>Verification:</strong> both full ' +
+        test.width + ' × ' + test.height + ' frames must match the pinned continuation hash.</p>' +
+      '<div class="test-actions">' +
+        '<button class="btn primary compact" type="button" data-run>Run restore drill</button>' +
+        '<span class="meta" data-meta>Not run</span>' +
+      '</div>' +
+      '<dl class="snapshot-summary" data-snapshot-summary hidden>' +
+        '<div><dt>Tick</dt><dd data-snapshot-tick>—</dd></div>' +
+        '<div><dt>Hash A · forward</dt><dd data-hash-a class="hash-value">—</dd></div>' +
+        '<div><dt>Hash B · restored</dt><dd data-hash-b class="hash-value">—</dd></div>' +
+        '<div><dt>Expected</dt><dd data-snapshot-expected class="hash-value">' +
+          escapeHtml(expected || '—') + '</dd></div>' +
+      '</dl>' +
+      '<div class="verdict is-idle" data-verdict>' +
+        '<span class="verdict-mark" aria-hidden="true"></span>' +
+        '<div class="verdict-copy">' +
+          '<strong data-verdict-title>Ready to resume</strong>' +
+          '<span data-verdict-detail>Store a live Checkers session at tick 20 and compare the ' +
+            'forward and restored continuations at tick 40.</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="evidence-bar">' +
+        '<button class="evidence-btn" type="button" data-evidence-toggle ' +
+          'aria-expanded="false" aria-controls="evidence-' + escapeHtml(test.id) + '">View evidence</button>' +
+      '</div>' +
+      '<details class="detail" data-evidence id="evidence-' + escapeHtml(test.id) + '">' +
+        '<summary>Evidence &amp; provenance</summary>' +
+        '<div class="detail-body">' +
+          '<dl class="test-facts">' +
+            '<div><dt>Expected</dt><dd data-expected class="hash-value">' + escapeHtml(expected || '—') + '</dd></div>' +
+            '<div><dt>Observed</dt><dd data-observed>—</dd></div>' +
+            '<div><dt>Saved tick</dt><dd data-saved-tick>—</dd></div>' +
+            '<div><dt>Snapshot bytes</dt><dd data-snapshot-bytes>—</dd></div>' +
+            '<div><dt>Host wall time <span class="dt-sub">whole drill</span></dt><dd data-ms>—</dd></div>' +
+          '</dl>' +
+          '<dl class="counters" data-counters></dl>' +
+          '<div class="evidence-note" data-detail>No run yet.</div>' +
+        '</div></details>';
+
+    const scaled = $('[data-scaled]', card);
+    if (scaled) scaled.style.setProperty('--preview-base', '200px');
+    const countersEl = $('[data-counters]', card);
+    COUNTER_KEYS.slice(0, 3).forEach((key) => {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = '<dt>' + key.name + '</dt><dd data-c="' + key.id + '">—</dd>';
+      countersEl.appendChild(wrap);
+    });
+    [['Cycles', 'cycles'], ['Fragments', 'fragments']].forEach((pair) => {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = '<dt>' + pair[0] + '</dt><dd data-c="' + pair[1] + '">—</dd>';
+      countersEl.appendChild(wrap);
+    });
+
+    $('#testList').appendChild(card);
+    const runBtn = $('[data-run]', card);
+    state.cards[test.id] = {
+      el: card,
+      test: test,
+      badge: $('[data-badge]', card),
+      canvas: $('[data-canvas]', card),
+      runBtn: runBtn,
+      expected: $('[data-expected]', card),
+      meta: $('[data-meta]', card),
+      observed: $('[data-observed]', card),
+      ms: $('[data-ms]', card),
+      detail: $('[data-detail]', card),
+      verdict: $('[data-verdict]', card),
+      verdictTitle: $('[data-verdict-title]', card),
+      verdictDetail: $('[data-verdict-detail]', card),
+      evidence: $('[data-evidence]', card),
+      evidenceBtn: $('[data-evidence-toggle]', card),
+      summary: $('[data-snapshot-summary]', card),
+      snapTick: $('[data-snapshot-tick]', card),
+      hashA: $('[data-hash-a]', card),
+      hashB: $('[data-hash-b]', card),
+      savedTick: $('[data-saved-tick]', card),
+      snapshotBytes: $('[data-snapshot-bytes]', card),
+      counters: {
+        draws: $('[data-c="draws"]', card),
+        instances: $('[data-c="instances"]', card),
+        vertices: $('[data-c="vertices"]', card),
+        fragments: $('[data-c="fragments"]', card),
+        cycles: $('[data-c="cycles"]', card)
+      }
+    };
+    runBtn.addEventListener('click', () => runTest(test.id));
+    wireEvidence(state.cards[test.id], test.id);
+  }
+
   function buildTestCards() {
     const list = $('#testList');
     list.textContent = '';
@@ -1042,6 +1250,10 @@
     tests.forEach((test) => {
       if (test.kind === 'spin') {
         buildSpinCard(test);
+        return;
+      }
+      if (test.kind === 'snapshot') {
+        buildSnapshotCard(test);
         return;
       }
       const expected = Array.isArray(test.expected) ? test.expected : [test.expected].filter(Boolean);
@@ -1280,6 +1492,12 @@
     card.ms.textContent = '—';
     card.detail.textContent = 'Run in progress. Evidence is replaced when this run completes.';
     if (card.evidence) card.evidence.open = false;
+    if (card.summary) card.summary.hidden = true;
+    if (card.snapTick) card.snapTick.textContent = '—';
+    if (card.hashA) card.hashA.textContent = '—';
+    if (card.hashB) card.hashB.textContent = '—';
+    if (card.savedTick) card.savedTick.textContent = '—';
+    if (card.snapshotBytes) card.snapshotBytes.textContent = '—';
     Object.keys(card.counters).forEach((key) => {
       if (card.counters[key]) card.counters[key].textContent = '—';
     });
@@ -1672,7 +1890,9 @@
       setVerdict(card, 'running', 'Running ' + (card.test.label || id),
         id === 'checkers'
           ? 'Rendering and hashing three full ' + card.test.width + ' × ' + card.test.height + ' frames.'
-          : 'Rendering and hashing one ' + card.test.width + ' × ' + card.test.height + ' frame.');
+          : id === 'snapshot'
+            ? 'Saving a Checkers session at tick 20 and resuming it through tick 40.'
+            : 'Rendering and hashing one ' + card.test.width + ' × ' + card.test.height + ' frame.');
     }
     setEvidenceLabel(card, 'View evidence');
     setBadge(card, 'running', 'Running');
@@ -1733,19 +1953,23 @@
             code: 'CHECKERS_HASH_MISMATCH', expected: expected.join(', '), observed: raw.hashes.join(', ')
           }
         };
+      } else if (id === 'snapshot') {
+        result = runSnapshotRaw();
       } else if (card.spin) {
         result = await runSpinVerification(card, id);
       } else {
-        throw new RunError('TEST_UNSUPPORTED', 'reference, checkers or gem-spin', id,
+        throw new RunError('TEST_UNSUPPORTED', 'reference, checkers, snapshot or gem-spin', id,
           'No runner is wired for this manifest test.');
       }
 
       if (card.spin) applySpinResult(card, result);
+      else if (id === 'snapshot') applySnapshotResult(card, result);
       else applyResult(card, id, result);
       state.lastRun = Object.assign({ id: id, label: card.test.label || id }, result);
       if (card.spin) state.lastRun.model = spinModel(card).id;
       state.lastRun.scope = card.spin ? result.total + ' frames'
-        : (id === 'checkers' ? '3 full frames' : '1 frame');
+        : (id === 'checkers' ? '3 full frames'
+          : id === 'snapshot' ? 'store/restore drill' : '1 frame');
       state.lastRun.at = Date.now();
       updateInstruments(state.lastRun);
       syncInstrumentCurrency();
@@ -1864,6 +2088,66 @@
     }
   }
 
+  function applySnapshotResult(card, result) {
+    const matchedA = hashEquals(result.hashA, result.expected);
+    const matchedB = hashEquals(result.hashB, result.expected);
+    setBadge(card, result.pass ? 'pass' : 'fail', result.pass ? '✓ PASS' : '✗ FAIL');
+    card.meta.textContent = result.pass ? 'Verified' : 'Mismatch';
+    card.ms.textContent = result.hostMs.toFixed(1) + ' ms · 3 steps';
+    card.savedTick.textContent = String(result.savedTick);
+    card.snapshotBytes.textContent = fmtInt(result.snapshotLen) + ' bytes';
+    card.observed.innerHTML =
+      '<span class="hash-value">' + (matchedA ? '✓ ' : '✗ ') + escapeHtml(result.hashA) + '</span><br>' +
+      '<span class="hash-value">' + (matchedB ? '✓ ' : '✗ ') + escapeHtml(result.hashB) + '</span>';
+    if (card.summary) card.summary.hidden = false;
+    if (card.snapTick) card.snapTick.textContent = '40 · saved ' + result.savedTick;
+    if (card.hashA) card.hashA.textContent = result.hashA;
+    if (card.hashB) card.hashB.textContent = result.hashB;
+    fillCounters(card.counters, result.stats);
+    if (result.frame) {
+      try { drawCheckersCrop(card.canvas, result.frame); } catch (err) {
+        card.detail.textContent = 'Frame render failed: ' + err.message;
+      }
+    }
+    if (result.pass) {
+      setVerdict(card, 'pass', 'Restored continuation matches',
+        'Tick 40 after restore matched hash A and the pinned tick-40 hash. The session resumed from the saved tick-20 state, not a tick-0 rebuild.');
+      setEvidenceLabel(card, 'View evidence');
+    } else {
+      setVerdict(card, 'fail', 'Restore continuation mismatch',
+        'Hash A and hash B did not both match the pinned tick-40 continuation. Expected and observed values are in Evidence.');
+      setEvidenceLabel(card, 'Inspect mismatch evidence');
+    }
+
+    let detail = '<p>' + escapeHtml(card.test.description || '') + '</p>';
+    detail += '<ol class="snapshot-timeline">';
+    result.operations.forEach((entry) => {
+      detail += '<li><strong>' + escapeHtml(entry.label) + '</strong> · tick ' +
+        escapeHtml(String(entry.tick)) +
+        (entry.hash ? '<br><span class="hash-value">' + escapeHtml(entry.hash) + '</span>' : '') +
+        (entry.bytes ? '<br>Snapshot: ' + fmtInt(entry.bytes) + ' bytes' : '') + '</li>';
+    });
+    detail += '</ol>';
+    detail += '<p><strong>Expected tick-40 continuation</strong><br><span class="hash-value">' +
+      escapeHtml(result.expected) + '</span></p>';
+    detail += '<p><strong>Hash A · forward</strong><br><span class="hash-value">' +
+      escapeHtml(result.hashA) + '</span></p>';
+    detail += '<p><strong>Hash B · after restore</strong><br><span class="hash-value">' +
+      escapeHtml(result.hashB) + '</span></p>';
+    detail += '<p>Saved tick ' + escapeHtml(String(result.savedTick)) +
+      ' · restored tick ' + escapeHtml(String(result.restoredTick)) +
+      ' · snapshot ' + fmtInt(result.snapshotLen) + ' bytes. ' +
+      'The restored frame hash at tick 20 was ' +
+      (result.restoredHash === result.hash20 ? 'reproduced exactly' : 'different from the saved frame') + '.</p>';
+    detail += '<p>Host wall time: ' + result.hostMs.toFixed(1) +
+      ' ms for the complete store/restore drill (JavaScript performance.now). ' +
+      'Simulated device cycles: ' + fmtInt(result.stats.cycles) + ' (virtual, not wall time).</p>';
+    detail += '<p>Stats parity: ' + (Number(result.stats.parity) >= 0.5 ? '1 (renderer agrees)' : '0') +
+      ' · bytes written ' + fmtInt(result.stats.bytesWritten) + '</p>';
+    card.detail.innerHTML = detail;
+    setRunStatus((card.test.label || 'snapshot') + ': ' + (result.pass ? 'PASS' : 'FAIL'));
+  }
+
   function applyRunError(card, id, err) {
     const code = (err && err.code) || 'UNEXPECTED';
     setBadge(card, 'fail', '✗ ERROR');
@@ -1872,6 +2156,7 @@
       '. Expected and observed values are in Evidence.');
     setEvidenceLabel(card, 'Inspect failure evidence');
     card.meta.textContent = 'Error ' + code;
+    if (card.summary) card.summary.hidden = true;
     card.observed.classList.remove('hash-list');
     card.observed.textContent = '✗ ' + (err && err.observed ? err.observed : err.message || 'unknown error');
     card.detail.innerHTML = '<p>' + escapeHtml(err && err.message || 'Test failed.') + '</p>' +

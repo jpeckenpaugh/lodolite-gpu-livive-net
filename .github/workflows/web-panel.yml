@@ -164,6 +164,18 @@ jobs:
                           f"{model.get('id')}: manifest sequence matches fixture",
                       )
 
+          snapshot = next((test for test in tests if test.get("id") == "snapshot"), None)
+          check(snapshot is not None, "manifest declares snapshot")
+          if snapshot:
+              check(snapshot.get("kind") == "snapshot", "snapshot test has kind snapshot")
+              check(snapshot.get("width") == 1280 and snapshot.get("height") == 720,
+                    "snapshot test is 1280x720")
+              check(
+                  re.fullmatch(r"[0-9a-f]{64}", snapshot.get("expected") or "")
+                  is not None,
+                  "snapshot expected continuation is a sha256",
+              )
+
           # Capability contract: web/panel.js treats these flags as boot gates,
           # not decorative metadata. Keep this list and the handler map in sync
           # with KNOWN_CAPABILITIES / CAPABILITY_HANDLERS in web/panel.js.
@@ -178,7 +190,11 @@ jobs:
               "modelSpin": ["gpu_run_spin", "gpu_spin_models", "gpu_spin_frames"],
               "compute": None,
               "glsl": None,
-              "snapshot": None,
+              "snapshot": [
+                  "gpu_checkers_session_begin", "gpu_checkers_session_step",
+                  "gpu_snapshot_store", "gpu_snapshot_restore",
+                  "gpu_snapshot_tick", "gpu_snapshot_len",
+              ],
           }
 
           def capability_for_test(test):
@@ -191,6 +207,8 @@ jobs:
                   return "gemSpin"
               if test_id == "model-spin" or test.get("kind") == "spin":
                   return "modelSpin"
+              if test_id == "snapshot" or test.get("kind") == "snapshot":
+                  return "snapshot"
               return None
 
           capabilities = manifest.get("capabilities")
@@ -249,7 +267,7 @@ jobs:
           print(f"\nPASS: manifest/panel consistency")
           PY
 
-      - name: Run wasm smoke (200 frames, 5,785 assertions)
+      - name: Run wasm smoke (200 frames, 5,891 assertions)
         run: node web/wasm/smoke.mjs
 
       - name: Check Quickstart PDF page count

@@ -412,6 +412,85 @@ async function run() {
   assert(/full 1280×720 frame/i.test(checkers.detail), 'Checkers evidence states full-frame hashing', checkers.detail.slice(0, 400));
   assert((checkers.observed.match(/[0-9a-f]{64}/g) || []).length === 3, 'Checkers evidence carries three full hashes', checkers);
 
+  /* ── Snapshot & resume drill ───────────────────────────────────────── */
+  await evaluate('document.querySelector("[data-workload=\\"snapshot\\"]").click()');
+  await waitFor('(() => { const c = document.querySelector(".test-card[data-test=\\"snapshot\\"]"); return c && !c.hidden; })()');
+  const snapshotCap = await evaluate('document.querySelector(".test-card[data-test=\\"snapshot\\"] .preview-cap").textContent');
+  results.snapshotCap = snapshotCap;
+  assert(/Begin.*tick 20.*store.*tick 40.*restore.*tick 40/i.test(snapshotCap),
+    'Snapshot card explains the begin/store/restore drill', snapshotCap);
+  await evaluate('document.querySelector("[data-test=\\"snapshot\\"] [data-run]").click()');
+  await waitFor('document.querySelector("[data-test=\\"snapshot\\"] [data-verdict-title]").textContent.includes("Restored continuation matches")');
+  const snapshot = await evaluate(`(() => {
+    const c = document.querySelector('.test-card[data-test="snapshot"]');
+    const vis = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+    return {
+      badge: c.querySelector('[data-badge]').textContent,
+      verdict: c.querySelector('[data-verdict-title]').textContent,
+      summaryVisible: vis(c.querySelector('[data-snapshot-summary]')),
+      tick: c.querySelector('[data-snapshot-tick]').textContent,
+      hashA: c.querySelector('[data-hash-a]').textContent,
+      hashB: c.querySelector('[data-hash-b]').textContent,
+      expected: c.querySelector('[data-snapshot-expected]').textContent,
+      evidenceOpen: c.querySelector('[data-evidence]').open,
+      factsVisible: vis(c.querySelector('.test-facts')),
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth
+    };
+  })()`);
+  results.snapshot = snapshot;
+  const expectedSnapshot = '0ae34bf74b49ec117c6b40c698e6dc686889c3e3ab17516b92001d60950667a3';
+  assert(snapshot.badge.includes('PASS'), 'Snapshot drill shows PASS', snapshot);
+  assert(snapshot.verdict === 'Restored continuation matches', 'Snapshot verdict states the continuation matched', snapshot);
+  assert(snapshot.summaryVisible && /40/.test(snapshot.tick) && /20/.test(snapshot.tick),
+    'Snapshot card shows the tick and saved tick', snapshot);
+  assert(snapshot.hashA === expectedSnapshot && snapshot.hashB === expectedSnapshot,
+    'Snapshot card shows both pinned continuation hashes', snapshot);
+  assert(snapshot.expected === expectedSnapshot, 'Snapshot card shows the pinned expected hash', snapshot);
+  assert(!snapshot.evidenceOpen && !snapshot.factsVisible,
+    'Snapshot keeps the detailed evidence inside the closed disclosure', snapshot);
+  assert(snapshot.scrollWidth <= snapshot.innerWidth, 'Snapshot card has no horizontal overflow', snapshot);
+  assert(consoleErrors.length === 0, 'no console errors during the snapshot drill', consoleErrors);
+  assert(externalRequests().length === 0, 'no external requests during the snapshot drill', externalRequests());
+  await shot('tests-snapshot-landscape.png');
+
+  await evaluate('document.querySelector("[data-test=\\"snapshot\\"] [data-evidence-toggle]").click()');
+  const snapshotEvidence = await evaluate(`(() => {
+    const c = document.querySelector('.test-card[data-test="snapshot"]');
+    return {
+      open: c.querySelector('[data-evidence]').open,
+      detail: c.querySelector('[data-detail]').textContent,
+      savedTick: c.querySelector('[data-saved-tick]').textContent,
+      bytes: c.querySelector('[data-snapshot-bytes]').textContent,
+      ms: c.querySelector('[data-ms]').textContent
+    };
+  })()`);
+  results.snapshotEvidence = snapshotEvidence;
+  assert(snapshotEvidence.open, 'Snapshot evidence opens from the result');
+  assert(/Begin/.test(snapshotEvidence.detail) && /Store/.test(snapshotEvidence.detail) &&
+    /Restore/.test(snapshotEvidence.detail) && /tick 40/.test(snapshotEvidence.detail),
+    'Snapshot evidence carries the operation timeline', snapshotEvidence);
+  assert((snapshotEvidence.detail.match(new RegExp(expectedSnapshot, 'g')) || []).length >= 3,
+    'Snapshot evidence carries expected and both continuation hashes', snapshotEvidence);
+  assert(snapshotEvidence.savedTick === '20' && /bytes/.test(snapshotEvidence.bytes),
+    'Snapshot evidence shows saved tick and byte length', snapshotEvidence);
+  assert(/ms/.test(snapshotEvidence.ms), 'Snapshot evidence shows host wall time', snapshotEvidence);
+  await shot('tests-snapshot-evidence-landscape.png');
+
+  await setViewport(834, 1194);
+  await navigate('/?demo=snapshot&static=1');
+  await waitFor('document.querySelector("[data-test=\\"snapshot\\"] [data-verdict-title]").textContent.includes("Restored continuation matches")');
+  const portraitSnapshot = await evaluate(`(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+    tabs: document.querySelectorAll('.workload-tab').length
+  }))()`);
+  results.portraitSnapshot = portraitSnapshot;
+  assert(portraitSnapshot.tabs === 4, 'portrait tablet shows all four workload tabs', portraitSnapshot);
+  assert(portraitSnapshot.scrollWidth <= portraitSnapshot.innerWidth,
+    'snapshot card has no horizontal overflow at 834 × 1194', portraitSnapshot);
+  await shot('tests-snapshot-portrait.png');
+
   /* ── Remaining models, frame persistence, repeated clicks ─────────── */
   await setViewport(1194, 834);
   await navigate('/?panel=tests&model=human&static=1');
@@ -500,6 +579,18 @@ async function run() {
   await waitFor('document.querySelector("[data-test=\\"checkers\\"] [data-verdict-title]").textContent.includes("3/3 full frames match")');
   assert(await evaluate('!document.querySelector("[data-test=\\"checkers\\"]").hidden'), '?demo=checkers opens and runs the Checkers card');
 
+  await navigate('/?demo=snapshot&static=1');
+  await waitFor('document.querySelector("[data-test=\\"snapshot\\"] [data-verdict-title]").textContent.includes("Restored continuation matches")');
+  const demoScreen = await evaluate(`(() => ({
+    screen: [...document.querySelectorAll('.screen')].filter(s => !s.hidden).map(s => s.dataset.screen),
+    active: document.querySelector('[data-workload="snapshot"]').getAttribute('aria-selected'),
+    visible: !document.querySelector('[data-test="snapshot"]').hidden,
+    badge: document.querySelector('[data-test="snapshot"] [data-badge]').textContent
+  }))()`);
+  results.demoSnapshot = demoScreen;
+  assert(demoScreen.screen[0] === 'tests' && demoScreen.active === 'true' && demoScreen.visible &&
+    /PASS/.test(demoScreen.badge), '?demo=snapshot opens Tests and runs the snapshot card', demoScreen);
+
   /* ── Phone Checkers evidence must not overflow ─────────────────────── */
   await setViewport(390, 844);
   await navigate('/?demo=checkers&static=1');
@@ -513,6 +604,32 @@ async function run() {
   results.phoneCheckers = phoneCheckers;
   assert(phoneCheckers.scrollWidth <= phoneCheckers.innerWidth, 'long Checkers hashes do not cause 390 px overflow', phoneCheckers);
   assert((phoneCheckers.detailText.match(/[0-9a-f]{64}/g) || []).length === 6, 'phone evidence contains expected and observed full hashes', phoneCheckers);
+
+  await navigate('/?demo=snapshot&static=1');
+  await waitFor('document.querySelector("[data-test=\\"snapshot\\"] [data-verdict-title]").textContent.includes("Restored continuation matches")');
+  const phoneSnapshot = await evaluate(`(() => {
+    const c = document.querySelector('.test-card[data-test="snapshot"]');
+    c.querySelector('[data-evidence-toggle]').click();
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      tabs: [...document.querySelectorAll('.workload-tab')].map((t) => ({
+        width: Math.round(t.getBoundingClientRect().width),
+        height: Math.round(t.getBoundingClientRect().height)
+      })),
+      summaryVisible: c.querySelector('[data-snapshot-summary]').checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
+      detailText: c.querySelector('[data-detail]').textContent
+    };
+  })()`);
+  results.phoneSnapshot = phoneSnapshot;
+  assert(phoneSnapshot.scrollWidth <= phoneSnapshot.innerWidth,
+    'Snapshot hashes do not cause 390 px overflow', phoneSnapshot);
+  assert(phoneSnapshot.tabs.length === 4 && phoneSnapshot.tabs.every((box) => box.width >= 120),
+    'four workload tabs stay legible at 390 px', phoneSnapshot);
+  assert(phoneSnapshot.summaryVisible, 'Snapshot summary remains visible after opening evidence on phone', phoneSnapshot);
+  assert((phoneSnapshot.detailText.match(/[0-9a-f]{64}/g) || []).length >= 3,
+    'phone snapshot evidence carries full hashes', phoneSnapshot);
+  await shot('tests-snapshot-evidence-phone.png');
 
   const touch = await evaluate(`(() => {
     const btn = document.querySelector('.nav-btn');
@@ -535,7 +652,7 @@ async function run() {
     badges: [...document.querySelectorAll('.test-card')].map(c => ({ id: c.dataset.test, badge: c.querySelector('[data-badge]').textContent }))
   }))()`);
   results.runAll = runAll;
-  assert(runAll.badges.length === 3 && runAll.badges.every(b => /PASS/.test(b.badge)), 'Run all completes with all three PASS', runAll);
+  assert(runAll.badges.length === 4 && runAll.badges.every(b => /PASS/.test(b.badge)), 'Run all completes with all four PASS', runAll);
   assert(consoleErrors.length === 0, 'no console errors during Run all', consoleErrors);
   assert(externalRequests().length === 0, 'no external requests during Run all', externalRequests());
 
@@ -845,7 +962,7 @@ async function run() {
   assert(capInvalid.appHidden, 'capability invalid does not reveal the panel', capInvalid);
   assert(capInvalid.consoleErrors.length === 0, 'capability invalid adds no console errors', capInvalid);
 
-  for (const flag of ['compute', 'glsl', 'snapshot']) {
+  for (const flag of ['compute', 'glsl']) {
     const unsupported = await bootWithManifest((m) => { m.capabilities[flag] = true; });
     results['capabilityUnsupported_' + flag] = unsupported;
     assert(unsupported.code === 'CAPABILITY_UNSUPPORTED',
@@ -857,6 +974,39 @@ async function run() {
     assert(unsupported.consoleErrors.length === 0, 'unsupported capability adds no console errors: ' + flag, unsupported);
   }
 
+  /* ── Negative: snapshot mismatch display ───────────────────────────── */
+  manifestOverride = manifestText((m) => {
+    const test = (m.tests || []).find((entry) => entry.id === 'snapshot');
+    if (test) test.expected = '0'.repeat(64);
+  });
+  await setViewport(390, 844);
+  await navigate('/?demo=snapshot&static=1');
+  await waitFor('document.querySelector("[data-test=\\"snapshot\\"] [data-verdict-title]").textContent.includes("Restore continuation mismatch")');
+  const snapshotMismatch = await evaluate(`(() => {
+    const c = document.querySelector('.test-card[data-test="snapshot"]');
+    return {
+      badge: c.querySelector('[data-badge]').textContent,
+      verdict: c.querySelector('[data-verdict-title]').textContent,
+      evidenceLabel: c.querySelector('[data-evidence-toggle]').textContent,
+      observed: c.querySelector('[data-observed]').textContent,
+      summaryVisible: c.querySelector('[data-snapshot-summary]').checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth
+    };
+  })()`);
+  results.snapshotMismatch = snapshotMismatch;
+  manifestOverride = null;
+  assert(/FAIL/.test(snapshotMismatch.badge), 'Snapshot mismatch shows a FAIL badge', snapshotMismatch);
+  assert(snapshotMismatch.verdict === 'Restore continuation mismatch',
+    'Snapshot mismatch names the continuation failure', snapshotMismatch);
+  assert(/Inspect mismatch evidence/.test(snapshotMismatch.evidenceLabel),
+    'Snapshot mismatch offers mismatch evidence', snapshotMismatch);
+  assert(/✗/.test(snapshotMismatch.observed) && snapshotMismatch.summaryVisible,
+    'Snapshot mismatch keeps both observed hashes visible', snapshotMismatch);
+  assert(snapshotMismatch.scrollWidth <= snapshotMismatch.innerWidth,
+    'snapshot mismatch display has no 390 px overflow', snapshotMismatch);
+  await shot('tests-snapshot-mismatch-phone.png');
+
   /* ── Unmodified manifest still boots with every card and model ─────── */
   await navigate('/?panel=tests&static=1');
   await waitFor('(() => { const app = document.getElementById("app"); return app && !app.hidden; })()');
@@ -866,9 +1016,9 @@ async function run() {
     screen: [...document.querySelectorAll('.screen')].filter(s => !s.hidden).map(s => s.dataset.screen)
   }))()`);
   results.normalContract = normalContract;
-  assert(normalContract.cards.length === 3 &&
-    ['model-spin', 'reference', 'checkers'].every((id) => normalContract.cards.includes(id)),
-    'unmodified manifest shows all three test cards', normalContract);
+  assert(normalContract.cards.length === 4 &&
+    ['model-spin', 'reference', 'checkers', 'snapshot'].every((id) => normalContract.cards.includes(id)),
+    'unmodified manifest shows all four test cards', normalContract);
   assert(normalContract.models.length === 4 &&
     ['gem', 'npu', 'human', 'buddha'].every((id) => normalContract.models.includes(id)),
     'unmodified manifest shows all four models', normalContract);
